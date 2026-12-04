@@ -2015,7 +2015,17 @@ function toggleMute(){
   if(P){ P.muted=muted; saveProfile(); }
   if(!muted){ audioReady(); bgmT=0; bgmSlot=0; }
   toast(muted?'已静音':'声音已开');
+  syncMuteButtons();
   if(G&&G.pauseOn) openPause();
+}
+// 让所有界面上的声音按钮立刻跟上开关状态（开始界面 / 暂停菜单 / 设置面板）
+function syncMuteButtons(){
+  const list=document.querySelectorAll('[data-mute-label]');
+  for(let i=0;i<list.length;i++){
+    const b=list[i];
+    b.textContent=muteLabel()+(b.getAttribute('data-mute-label')==='m'?'（M）':'');
+    if(b.classList&&b.classList.contains('chipbtn')) b.classList.toggle('on',!muted);
+  }
 }
 function muteLabel(){ return muted? '声音：关' : '声音：开'; }
 window.toggleMute=toggleMute;
@@ -2425,14 +2435,15 @@ function drawTerrainEl(e){
 }
 
 /* ============ 绘制角色（优先用 AI 立绘，失败则程序化） ============ */
-function drawSprite(key,x,y,size,flip,ph,moving,lift,rot,sx,sy){
+function drawSprite(key,x,y,size,flip,ph,moving,lift,rot,sx,sy,bobMul){
   const arr=IMG[key];
   if(!arr||!arr.length) return false;
   ph=ph||0;
   const n=arr.length;
   const im=arr[((Math.floor(ph)%n)+n)%n];
   if(!im||!im.complete||!im.naturalWidth) return false;
-  const bob = moving ? -Math.abs(Math.sin(ph*0.5))*size*0.03 : Math.sin(G.t*1.8)*size*0.012;
+  const _bm=(bobMul==null?1:bobMul);
+  const bob = (moving ? -Math.abs(Math.sin(ph*0.5))*size*0.03 : Math.sin(G.t*1.8)*size*0.012)*_bm;
   ctx.save();
   ctx.translate(x, y-(lift||0));
   if(rot) ctx.rotate(rot);
@@ -2475,6 +2486,27 @@ function playerPose(p){
     pose.rot=-0.30*k*(Math.cos(p.hurtA)>=0?1:-1);
     pose.sy=1-0.08*k; pose.sx=1+0.06*k;
   }
+
+  /* ---- 基础层：让「纸片」有重量 ---- */
+  const _idle = (atk<0 && !p.charging && p.tauntT<=0 && p.hurtT<=0);
+  const _wt = _idle ? (p.walkT||0) : 0;
+  if(_wt>0.01){
+    // 步行：独立步频时钟驱动，幅度按「一个身高的 6%」给足，才看得见重量
+    const _sp=(p.wph||0), _s=Math.sin(_sp), _c=Math.cos(_sp);
+    const _lift=Math.abs(_s);                       // 0..1 抬腿高度
+    const _land=Math.pow(Math.max(0,-_s),1.5);      // 落地瞬间（集中在谷底）
+    pose.oy -= _lift*5.6*_wt;                       // 上下弹跳 ≈ 5.6px / 84px
+    pose.sy += (_lift*0.048 - _land*0.075)*_wt;     // 腾空拉长 / 落地压扁
+    pose.sx += (-_lift*0.032 + _land*0.055)*_wt;
+    pose.ox += _c*2.6*_wt;                          // 左右重心交替
+    pose.rot += (p.flip?-1:1)*0.075*_wt;            // 前倾 ≈ 4.3°
+  } else if(_idle){
+    // 待机呼吸：胸腔起伏 + 极轻的上下浮动
+    const _br=Math.sin(G.t*1.9);
+    pose.sy += _br*0.017;
+    pose.sx -= _br*0.011;
+    pose.oy += _br*1.7;
+  }
   return pose;
 }
 /* 残影（拖影）*/
@@ -2484,7 +2516,7 @@ function drawGhosts(){
   for(const g of G.ghosts){
     ctx.globalAlpha=Math.max(0,g.life)*0.22;
     const gtn=(g.turn==null?(g.flip?-1:1):g.turn);
-    drawSprite(g.key,g.x,g.y,g.size,g.flip,g.ph,g.moving,g.lift,g.rot,Math.max(0.40,Math.abs(gtn))*g.sx,g.sy);
+    drawSprite(g.key,g.x,g.y,g.size,g.flip,g.ph,g.moving,g.lift,g.rot,Math.max(0.40,Math.abs(gtn))*g.sx,g.sy,0);
   }
   ctx.restore();
   ctx.globalAlpha=1;
@@ -2494,9 +2526,13 @@ function drawPlayer(p){
   const pg=ctx.createRadialGradient(0,0,2,0,0,52);
   pg.addColorStop(0,'rgba(206,222,240,.24)'); pg.addColorStop(1,'transparent');
   ctx.fillStyle=pg; ctx.beginPath(); ctx.arc(0,0,52,0,7); ctx.fill();
-  const sb=p.moving?Math.abs(Math.sin(p.ph*0.5)):0;
-  ctx.fillStyle='rgba(0,0,0,'+(0.5-sb*0.16).toFixed(2)+')';
-  ctx.beginPath(); ctx.ellipse(0,20,20-sb*4,7-sb*1.6,0,0,7); ctx.fill();
+  const _wt0=(p.walkT||0);
+  const sb=p.moving?Math.abs(Math.sin(p.ph*0.5))*_wt0:0;
+  const _sk=1-sb*0.20;                                  // 抬腿时影子略收
+  ctx.fillStyle='rgba(0,0,0,'+(0.50-sb*0.18).toFixed(2)+')';   // 外圈柔影
+  ctx.beginPath(); ctx.ellipse(0,20,20*_sk,7*_sk,0,0,7); ctx.fill();
+  ctx.fillStyle='rgba(0,0,0,'+(0.26-sb*0.09).toFixed(2)+')';   // 内圈接地芯，撑出体积
+  ctx.beginPath(); ctx.ellipse(0,19,10.5*_sk,3.7*_sk,0,0,7); ctx.fill();
   if(p.dashFx>0){                                  // 冲刺：无敌护身气罩
     const k=Math.min(1,p.dashFx/DASH_INVUL), rr=28+(1-k)*14;
     ctx.globalAlpha=0.30*k+0.12; ctx.strokeStyle='#9fe4ff'; ctx.lineWidth=2.6;
@@ -2536,9 +2572,11 @@ function drawPlayer(p){
   const pose=playerPose(p);
   // 朝向：直接用 flip 真值（立即生效）；turn 只做转身时的横向压扁过渡，
   // 两者解耦，避免转身插值途中朝向短暂反向
-  const pfl=pose.flip, psx=Math.max(0.40,Math.abs(pose.turn))*pose.sx;
+  const pfl=pose.flip, _pt=Math.abs(pose.turn);
+  const psx=Math.max(0.56,_pt)*pose.sx;                 // 转身时横向压扁，最小 56%
+  const psy=pose.sy*(1+(1-_pt)*0.05);                   // 压扁同时略拉高，像转体
   ctx.save(); if(flash) ctx.globalAlpha=0.42;
-  const pdrawn=drawSprite(pose.key,p.x+pose.ox,p.y-20+pose.oy,84,pfl,pose.ph,pose.moving,p.lift,pose.rot,psx,pose.sy);
+  const pdrawn=drawSprite(pose.key,p.x+pose.ox,p.y-20+pose.oy,84,pfl,pose.ph,pose.moving,p.lift,pose.rot,psx,psy,0);
   ctx.restore();
   if(pdrawn) return;
   // 程序化回退
@@ -2863,6 +2901,21 @@ function update(dt){
   let mx=(G.keys.right?1:0)-(G.keys.left?1:0);
   let my=(G.keys.down?1:0)-(G.keys.up?1:0);
   const len=Math.hypot(mx,my); p.moving=len>0;
+  // 步态权重：起步 9/s 淡入、停步 12/s 淡出，避免走↔站硬切
+  p.walkT = p.moving ? Math.min(1,(p.walkT||0)+dt*9) : Math.max(0,(p.walkT||0)-dt*12);
+  // 独立步频时钟：13 rad/s ≈ 2.1 Hz（每秒约两步），与贴图帧相位 ph 解耦
+  if(p.moving){
+    const _w0=p.wph||0;
+    p.wph=(_w0+dt*13)%6.283185307;
+    // 落地瞬间（sin 由正转负）脚下带起一小撮尘土，让角色真正踩在地上
+    if(p.walkT>0.55 && Math.sin(_w0)>0 && Math.sin(p.wph)<=0 && G.parts.length<MAXP){
+      for(let _i=0;_i<3;_i++){
+        G.parts.push({x:p.x+rnd(-6,6), y:p.y+17+rnd(-2,2),
+          vx:rnd(-1.7,1.7), vy:rnd(-1.3,-0.35), life:1,
+          color:'#9a9384', size:rnd(1.2,2.3)});
+      }
+    }
+  }
   if(len>0){ mx/=len; my/=len;
     if(Math.abs(mx)>0.1) p.flip = ART_FACES_LEFT ? (mx>0) : (mx<0);
     p.face=Math.atan2(my,mx);
@@ -4570,15 +4623,13 @@ function render(){
   ctx.strokeStyle='rgba(236,231,219,.28)'; ctx.lineWidth=1; ctx.strokeRect(hx,11,hw,15);
   ctx.textAlign='right'; ctx.fillStyle='#f6f1e5'; ctx.font='700 11px sans-serif';
   ctx.fillText(Math.ceil(p.hp)+' / '+Math.round(p.maxhp),VW-24,23);
-  const ew=250,ex=VW-ew-18, chg=p.charging;
-  ctx.fillStyle='rgba(236,231,219,.14)'; ctx.fillRect(ex,32,ew,8);
-  if(chg){ ctx.fillStyle='#e6c877'; ctx.fillRect(ex,32,ew*Math.min(1,p.chargeT/p.chargeDur),8); }
-  else { ctx.fillStyle=G.energy>=100?'#c9a24a':'#6f6a60'; ctx.fillRect(ex,32,ew*Math.min(1,G.energy/100),8); }
-  ctx.strokeStyle='rgba(236,231,219,.28)'; ctx.strokeRect(ex,32,ew,8);
-  ctx.textAlign='right'; ctx.font='10.5px "Kaiti SC",KaiTi,serif';
-  ctx.fillStyle=chg?'#e6c877':(G.energy>=100?'#c9a24a':'#8d877c');
-  { const _un=ultName(), _uc=ultCost();
-    ctx.fillText(chg?('蓄力中 · '+_un):(G.energy>=_uc?('灵息已满 · 按 Q 施展【'+_un+'】'):('灵息 '+Math.floor(G.energy)+'% / '+_uc+'% · '+_un)), VW-18, 37); }
+  const chg=p.charging;
+  // 绝招状态提示（详细进度见右下角圆环）
+  if(chg || G.energy>=ultCost()){
+    ctx.textAlign='right'; ctx.font='700 11px "Kaiti SC",KaiTi,serif';
+    ctx.fillStyle=chg?'#e6c877':'#f0d78a';
+    ctx.fillText(chg?('蓄力中 · '+ultName()):('灵息已满 · 按 Q 施展【'+ultName()+'】'), VW-18, 41);
+  }
   const wp=objProgress();
   ctx.fillStyle='rgba(236,231,219,.10)'; ctx.fillRect(0,50,VW,4);
   ctx.fillStyle='#c9a24a'; ctx.fillRect(0,50,VW*Math.min(1,wp),4);
@@ -4688,6 +4739,55 @@ function render(){
     ctx.strokeStyle='rgba(201,162,74,.8)'; ctx.lineWidth=1; ctx.stroke(); }
   ctx.fillStyle='#f2ecdd'; ctx.beginPath(); ctx.arc(mx+p.x*k,my+p.y*k,3,0,7); ctx.fill();
   ctx.strokeStyle='rgba(236,231,219,.22)'; ctx.strokeRect(mx+G.cam.x*k,my+G.cam.y*k,VW*k,VH*k);
+
+  // ===== 绝招指示器：贴在小地图左侧的圆环 =====
+  {
+    const _uc=Math.max(1,ultCost());
+    const _k=chg?Math.min(1,p.chargeT/p.chargeDur):Math.min(1,G.energy/_uc);
+    const _ready=!chg && G.energy>=_uc;
+    const _R=TOUCHUI?28:34, cxx=mx-_R-16, cyy=my+mm/2;
+    // 底盘
+    ctx.beginPath(); ctx.arc(cxx,cyy,_R,0,7);
+    ctx.fillStyle='rgba(8,9,11,.80)'; ctx.fill();
+    ctx.strokeStyle='rgba(236,231,219,.20)'; ctx.lineWidth=2; ctx.stroke();
+    // 充满时背后光晕
+    if(_ready){
+      const _pu=0.5+0.5*Math.sin(G.t*6);
+      const _gg=ctx.createRadialGradient(cxx,cyy,_R*0.35,cxx,cyy,_R*2.0);
+      _gg.addColorStop(0,'rgba(240,215,138,'+(0.16+0.16*_pu).toFixed(3)+')');
+      _gg.addColorStop(1,'rgba(240,215,138,0)');
+      ctx.fillStyle=_gg; ctx.beginPath(); ctx.arc(cxx,cyy,_R*2.0,0,7); ctx.fill();
+    }
+    // 进度弧（12 点起顺时针）
+    const _a0=-Math.PI/2;
+    ctx.beginPath(); ctx.arc(cxx,cyy,_R-5.5,_a0,_a0+Math.PI*2*_k);
+    ctx.strokeStyle=chg?'#e6c877':(_ready?'#f0d78a':'#9a9184');
+    ctx.lineWidth=6.5; ctx.lineCap='round'; ctx.stroke(); ctx.lineCap='butt';
+    // 充满脉冲环
+    if(_ready){
+      const _pu2=0.5+0.5*Math.sin(G.t*6);
+      ctx.globalAlpha=0.25+0.55*_pu2;
+      ctx.strokeStyle='#f0d78a'; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(cxx,cyy,_R+2+_pu2*5,0,7); ctx.stroke();
+      ctx.globalAlpha=1;
+    }
+    // 中心 Q
+    ctx.textAlign='center';
+    ctx.font='700 '+(TOUCHUI?17:20)+'px STKaiti,KaiTi,serif';
+    ctx.fillStyle=_ready?'#fff6da':(chg?'#e6c877':'#8d877c');
+    if(_ready){ ctx.shadowColor='rgba(240,215,138,.95)'; ctx.shadowBlur=14; }
+    ctx.fillText('Q',cxx,cyy+6);
+    ctx.shadowBlur=0;
+    // 百分比
+    ctx.font='700 9.5px sans-serif';
+    ctx.fillStyle=_ready?'#f0d78a':'#8d877c';
+    ctx.fillText(Math.floor(_k*100)+'%',cxx,cyy+18);
+    // 名称 / 已满
+    ctx.font='10.5px "Kaiti SC",KaiTi,serif';
+    ctx.fillStyle=_ready?'#f0d78a':'#8d877c';
+    ctx.fillText(_ready?'灵息已满':ultName(),cxx,cyy+_R+14);
+    ctx.textAlign='left';
+  }
 
   // 横幅（墨字卷）
   if(G.banner){
@@ -5463,7 +5563,7 @@ function showStart(){
     '<div style="text-align:center;margin-top:26px"><button class="btn" onclick="enterHub()">入 局</button></div>'+
     '<div style="text-align:center;margin-top:14px">'+
       '<button class="chipbtn" onclick="openPanel(\'settings\')">设置</button>'+
-      '<button class="chipbtn" style="margin-left:10px" onclick="toggleMute()">'+muteLabel()+'</button>'+
+      '<button class="chipbtn '+(muted?'':'on')+'" style="margin-left:10px" data-mute-label="" onclick="toggleMute()">'+muteLabel()+'</button>'+
       '<button class="chipbtn" style="margin-left:10px" onclick="openPanel(\'save\')">存档备份</button>'+
       '<button class="chipbtn" style="margin-left:10px" onclick="resetProfile()">重置存档</button></div>'+
     '<div style="text-align:center;color:var(--ink3);font-size:12.5px;margin-top:14px;line-height:2">大厅内：WASD 行走 · 走到石碑前按 <span class="key">E</span> 交互<br>战斗中：<span class="key">空格</span> 冲刺（<b style="color:#c9a24a">无敌 0.4 秒</b>）· <span class="key">Q</span> 蓄力绝招 · <span class="key">1</span><span class="key">2</span><span class="key">3</span> 道具 · <span class="key">Esc</span> 暂停</div>';
@@ -5700,7 +5800,7 @@ function openPanel(type, from){
     body+='<div class="tnode"><div class="info"><div class="tn">背景音乐</div><div class="td">作曲式分层：固定主题动机 + 鼓点 / 低音 / 旋律，血低或连杀高时自动叠「危机层」</div></div>'+
       '<button class="chipbtn '+(P.bgm!==false?'on':'')+'" onclick="toggleBgm()">'+(P.bgm!==false?'开':'关')+'</button></div>';
     body+='<div class="tnode"><div class="info"><div class="tn">全部音效</div><div class="td">受击 / 出招 / 拾取等提示音</div></div>'+
-      '<button class="chipbtn '+(muted?'':'on')+'" onclick="toggleMute()">'+(muted?'已静音':'开')+'</button></div>';
+      '<button class="chipbtn '+(muted?'':'on')+'" data-mute-label="" onclick="toggleMute()">'+muteLabel()+'</button></div>';
     body+='<div class="sec">操作按键（点按钮，再按你想设的键）</div>';
     const _b=binds();
     for(const _a in DEF_BINDS){
@@ -5874,7 +5974,7 @@ function openPause(){
       }).join('')+'</div>'+
     '<div style="color:var(--ink3);font-size:12.5px;margin-top:6px">'+((G&&G.sfx)? ('本关天象 · '+G.season.n+'：'+G.sfx.d) : '本关无特殊天象')+'</div>'+
     '<div style="text-align:center;margin-top:12px"><button class="chipbtn" onclick="openPanel(\'settings\',\'pause\')">设置</button>'+
-      '<button class="chipbtn" style="margin-left:10px" onclick="toggleMute()">'+muteLabel()+'（M）</button></div>'+
+      '<button class="chipbtn '+(muted?'':'on')+'" style="margin-left:10px" data-mute-label="m" onclick="toggleMute()">'+muteLabel()+'（M）</button></div>'+
     '<div style="text-align:center;margin-top:14px"><button class="btn" onclick="closePause()">继续（Esc）</button>'+
       '<button class="chipbtn" style="margin-left:12px" onclick="quitToMenu()">返回开始界面</button>'+
       '<button class="chipbtn" style="margin-left:10px" onclick="enterHub()">返回大厅</button></div>'+
