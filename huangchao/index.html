@@ -790,20 +790,25 @@ function enterLevel(levelId, diffId, dailyCfg){
   if(_t) G.test=true;
   G.lv=lv; G.daily=dailyCfg||null; G.tookHit=false; G.endless=endCfg;
   G.theme=themeFor(lv);
-  /* 关卡词缀（秘境用魔咒，不叠词缀） */
-  if(!dailyCfg){
+  /* 关卡词缀（秘境用魔咒，不叠词缀；试炼场不挂词缀） */
+  if(!dailyCfg && !G.test){
     const af=LVAFFIX[Math.floor(Math.random()*LVAFFIX.length)];
     G.affix=af;
     if(af.id!=='dense' && af.id!=='alert' && af.id!=='elite' && af.id!=='fog' && af.id!=='heal') mods[af.id]=af.v;
   }
   /* 同一难度、同一局：境界与法宝接着上一关算（秘境除外） */
   /* 同一难度、同一局：境界与法宝接着上一关算（秘境/无尽除外） */
-  if(!dailyCfg && !endCfg){
+  if(!dailyCfg && !endCfg && !G.test){
     const prev=loadRun(df.id, lv.idx);
     if(prev) applyRun(prev);
   }
   WW=lv.size; WH=lv.size;
+  if(G.test){ WW=WH=1200; }                 // 试炼场固定场地：不跑远路
   G.season=resolveSeasonFor(lv);
+  if(G.test && _t && _t.cfg && _t.cfg.season){   // 试炼场可指定天象
+    const _ss=SEASONS.find(function(s){ return s.id===_t.cfg.season; });
+    if(_ss) G.season=_ss;
+  }
   G.sfx=SEASON_FX[G.season.id]||null;
   G.slip=!!(G.sfx&&G.sfx.slip);
   G.sight=(G.sfx&&G.sfx.sight)||1;
@@ -818,31 +823,36 @@ function enterLevel(levelId, diffId, dailyCfg){
   if(G.affix && G.affix.id==='heal') G.hitHeal=(G.hitHeal||0)+1;
   fitCanvas();
   buildClusters(lv);
-  G.player.x=WW/2; G.player.y=WH-120;
+  G.player.x=WW/2; G.player.y=(G.test? WH/2+180 : WH-120);
   G.cam.x=clamp(G.player.x-VW/2,0,WW-VW); G.cam.y=clamp(G.player.y-VH/2,0,WH-VH);
   if(_t) applyTestCfg(_t.cfg, false);
   /* 记录本关起点快照：阵亡/放弃后重打本关时，恢复到这里的状态（境界与法宝不归零） */
-  if(!dailyCfg && !endCfg){
+  if(!dailyCfg && !endCfg && !G.test){
     const _s=runSnapshot();
     if(_s){ _s.next=lv.idx; G.runBase=_s; }
   }
   document.querySelectorAll('.overlay').forEach(function(o){o.classList.remove('on');});
   const afTxt=G.affix? (' · '+G.affix.n+'（'+G.affix.d+'）') : '';
   bgmSlot=0; bgmSet(lv.boss?'boss':'level');
-  teachOnce('level',
+  if(!G.test) teachOnce('level',
     '<div style="font-size:14px;line-height:2.1;color:var(--ink2)">'+
     '进关之后，地图上散布着几处 <b style="color:#b8402f">妖巢</b>。清光之后，<b>北方</b>会亮起通往下一关的路口。<br>'+
     '你身上已有第一门法宝，它会自己找<b>屏内可见</b>的妖动手——屏外的它不管。<br>'+
     '升级时三选一：新法宝 / 升法宝 / 加属性。<b style="color:var(--gold)">法宝共五级，满级质变</b>。<br>'+
     '<span class="key">空格</span> 冲刺（无敌 0.4 秒）· <span class="key">Q</span> 蓄力绝招 · <span class="key">1/2/3</span> 道具 · <span class="key">Esc</span> 暂停</div>', true);
-  if(G.sfx) setTimeout(function(){ if(G&&G.scene==='level') toast('天象 · '+G.season.n+'：'+G.sfx.d); }, 1400);
+  if(G.sfx && !G.test) setTimeout(function(){ if(G&&G.scene==='level') toast('天象 · '+G.season.n+'：'+G.sfx.d); }, 1400);
+  if(G.test){
+    setTimeout(function(){ if(G && G.test) toast('木桩不倒，尽管出招　·　F2 调等级　·　F3 清零统计'); }, 300);
+  } else {
   setBanner(lv.endless? ('无尽荒潮 · 第 '+endCfg.floor+' 层　'+G.theme.n+'　'+G.obj.label)
                       : ('第 '+lv.idx+' 关 · '+lv.name+'　'+G.theme.n+'　'+G.obj.label),
     (lv.endless? ('第 '+endCfg.floor+' 层 · 妖势 ×'+mods.ehp.toFixed(2))
                : (G.carried ? ('境界传承 · '+G.level+' 级 · 法宝 '+Object.keys(G.weapons).length+' 门'+afTxt)
                             : (df.name+' · '+(OBJ_DESC[G.obj.type]||'寻妖而战')+afTxt))), 3.4);
+  }
 }
 function buildClusters(lv){
+  if(G.test){ buildTestArena(); return; }        // 试炼场：不建妖巢、不设目标，只立一根木桩
   const n=5+(lv.idx>=8?1:0)+(lv.idx>=13?1:0);
   const cx=WW/2, cy=WH/2, R=Math.min(WW,WH)*0.325;
   G.clusters=[];
@@ -879,6 +889,96 @@ function buildClusters(lv){
   }
   if(!G.test) placeAltar(cx,cy,R);
 }
+/* ============ 试炼场：一根打不死的木桩 ============ */
+/* 没有关卡概念：不刷妖、不设目标、不出现路口，只测打击手感 */
+function buildTestArena(){
+  G.clusters=[]; G.enemies=[]; G.tides=[]; G.exit=null; G.obj=null;
+  G.total=0; G.killTarget=0; G.eliteLeft=0;
+  const cx=WW/2, cy=WH/2;
+  /* 木桩脚下清干净，免得石障挡路挡视线 */
+  if(G.terrain){
+    G.terrain=G.terrain.filter(function(t){
+      const dd=Math.hypot(t.x-cx,t.y-cy);
+      if(t.solid && dd<130) return false;                 // 石障清掉
+      if(t.t!=='wash' && dd<235) return false;            // 木桩四周清出一片空地
+      return true;
+    });
+    G.solids=G.terrain.filter(function(t){ return t.solid; });
+  }
+  /* 高地也挪走：木桩脚下要平，不然一堆黑坑看着像陷阱 */
+  if(G.plateaus) G.plateaus=G.plateaus.filter(function(pl){ return Math.hypot(pl.x-cx,pl.y-cy)>260; });
+  spawnDummy(cx, cy);
+  resetDummyStats(true);
+}
+function spawnDummy(x,y){
+  const e={x:x, y:y, r:30, hp:1e7, maxhp:1e7, sp:0, dmg:0, color:'#8a6a45', type:'dummy',
+    atkCd:9999, hitCd:0, flash:0, ph:0, lift:0, dummy:true, home:{x:x,y:y}, aggro:false,
+    sway:0, swayV:0};
+  G.enemies.push(e);
+  return e;
+}
+function resetDummyStats(quiet){
+  if(!G) return;
+  G.dmgSum=0; G.dmgN=0; G.dmgMax=0; G.critN=0; G.dmgPrev=0; G.dps=0; G.dpsT=0;
+  if(!quiet) toast('木桩统计已清零');
+}
+window.resetDummyStats=resetDummyStats;
+/* 0.4 秒滑窗算 DPS（再平滑一次，避免数字乱跳） */
+function testTickStats(dt){
+  G.dpsT=(G.dpsT||0)+dt;
+  if(G.dpsT>=0.4){
+    const d=(G.dmgSum-(G.dmgPrev||0))/G.dpsT;
+    G.dmgPrev=G.dmgSum; G.dpsT=0;
+    G.dps=(G.dps||0)*0.40+d*0.60;
+  }
+}
+/* 木桩：木人桩 + 草绳 + 朱砂靶心，受击绕桩底摆动 */
+function drawDummy(e){
+  const bx=e.x, by=e.y, H=100, sw=(e.sway||0);
+  const fl=Math.max(0,Math.min(1,e.flash||0));
+  ctx.save();
+  ctx.globalAlpha=0.32; ctx.fillStyle='#000';
+  ctx.beginPath(); ctx.ellipse(bx,by+34,29,8.5,0,0,7); ctx.fill();
+  ctx.globalAlpha=1;
+  /* 地面靶圈：一眼看出这是练功场 */
+  ctx.strokeStyle='rgba(201,162,74,.26)'; ctx.lineWidth=1.6;
+  ctx.setLineDash([10,8]); ctx.beginPath(); ctx.ellipse(bx,by+34,62,20,0,0,7); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.translate(bx, by+34); ctx.rotate(sw);
+  const g=ctx.createLinearGradient(-17,0,17,0);
+  g.addColorStop(0,'#4b3924'); g.addColorStop(0.40,'#a07d51'); g.addColorStop(1,'#3d2e1c');
+  ctx.fillStyle=g;
+  ctx.beginPath();
+  ctx.moveTo(-17,0); ctx.lineTo(-12,-H+10); ctx.lineTo(12,-H+10); ctx.lineTo(17,0); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(26,18,10,.45)'; ctx.lineWidth=1;
+  for(let i=0;i<4;i++){ const xx=-9+i*6;
+    ctx.beginPath(); ctx.moveTo(xx,-6); ctx.lineTo(xx*0.7,-H+14); ctx.stroke(); }
+  ctx.fillStyle='#a2814f'; ctx.beginPath(); ctx.ellipse(0,-H+10,11,4.2,0,0,7); ctx.fill();
+  ctx.strokeStyle='rgba(40,28,16,.55)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.ellipse(0,-H+10,11,4.2,0,0,7); ctx.stroke();
+  ctx.strokeStyle='#b99a5e'; ctx.lineWidth=3.4;
+  for(const yy of [-26,-52,-78]){ ctx.beginPath(); ctx.moveTo(-16.2,yy); ctx.lineTo(16.2,yy); ctx.stroke(); }
+  ctx.strokeStyle='rgba(70,52,28,.55)'; ctx.lineWidth=1;
+  for(const yy of [-26,-52,-78]){ ctx.beginPath(); ctx.moveTo(-15.6,yy+1.8); ctx.lineTo(15.6,yy+1.8); ctx.stroke(); }
+  ctx.strokeStyle='rgba(184,64,47,.82)'; ctx.lineWidth=2.4;
+  ctx.beginPath(); ctx.arc(0,-64,12,0,7); ctx.stroke();
+  ctx.fillStyle='rgba(184,64,47,.5)'; ctx.beginPath(); ctx.arc(0,-64,3.8,0,7); ctx.fill();
+  ctx.strokeStyle='#6b5334'; ctx.lineWidth=7; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(-22,-80); ctx.lineTo(22,-86); ctx.stroke();
+  ctx.lineCap='butt';
+  if(fl>0.02){
+    ctx.globalAlpha=Math.min(1,fl)*0.5; ctx.fillStyle='#fff4dc';
+    ctx.beginPath(); ctx.moveTo(-15,0); ctx.lineTo(-11,-H+10); ctx.lineTo(11,-H+10); ctx.lineTo(15,0); ctx.closePath(); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  ctx.restore();
+  ctx.save();
+  ctx.textAlign='center'; ctx.font='700 11px "Kaiti SC",KaiTi,serif';
+  ctx.fillStyle='rgba(201,162,74,.92)';
+  ctx.fillText('木桩 · ∞', bx, by-114+Math.sin(G.t*2)*1.6);
+  ctx.restore();
+}
+
 /* ============ 荒原祭坛（局内随机事件） ============ */
 /* 位置每次随机：先试环带外侧，再退到内圈，始终避开妖巢与石障 */
 function placeAltar(cx,cy,R){
@@ -1384,6 +1484,7 @@ addEventListener('keydown',e=>{
   if(window.__rebind){ e.preventDefault(); const f=window.__rebind; window.__rebind=null; f(e.key); return; }
   if(e.target && (e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT')) return;
   if(e.key==='F2' && G && G.test){ openTestPanel('pause'); e.preventDefault(); return; }
+  if(e.key==='F3' && G && G.test){ resetDummyStats(); e.preventDefault(); return; }
   if(e.key==='Escape'){ togglePause(); e.preventDefault(); return; }
   if(e.key==='Enter'){ tryInteract(); e.preventDefault(); return; }
   if(e.key==='m'||e.key==='M'){ toggleMute(); e.preventDefault(); return; }
@@ -2442,6 +2543,72 @@ function drawTerrainEl(e){
   }
 }
 
+
+/* ============ 剑气绘制 ============ */
+/* 给 #rrggbb 加透明度，省得每处手写 rgba 三元组 */
+function _ac(c,a){
+  if(!c||c.charAt(0)!=='#'||c.length<7) return c||'rgba(255,255,255,'+a+')';
+  return 'rgba('+parseInt(c.substr(1,2),16)+','+parseInt(c.substr(3,2),16)+','+parseInt(c.substr(5,2),16)+','+a+')';
+}
+/* 剑气：前锐后散的梭形 + 三道渐隐气丝 + 贯穿亮芯
+   原实现是「从当前位置往反方向拖一根等宽粗线」，所以看着像一根长条，没有剑锋。
+   现在按飞行方向画出有形状的剑气：前端尖锐发白、腰部最宽、尾端化气消散，
+   并带一点自颤（相位随 life 走），避免所有剑气长得一模一样。 */
+function drawBladeBolt(b){
+  const big=!!b.t5, huge=big&&b.r>12;                     // huge = 乙路线「一剑破万法」的巨剑气
+  const L = big ? (huge?74:46) : Math.max(32, b.r*3.4);   // 剑气总长
+  const W = big ? (huge?15:10) : Math.max(7, b.r*0.9);    // 最大半宽（收窄，剑气要薄）
+  const ph = b.life*9 + b.x*0.013;
+  const wob = Math.sin(ph)*0.9;
+
+  ctx.save();
+  ctx.translate(b.x,b.y);
+  ctx.rotate(Math.atan2(b.vy,b.vx));
+  ctx.lineCap='round';
+
+  /* 1. 尾后气丝：三道向后散开的渐隐曲线 */
+  for(let i=0;i<3;i++){
+    const k=i/2, off=(i-1)*W*0.62, len=L*(0.82+k*0.40);
+    ctx.strokeStyle=_ac(b.color, 0.34-k*0.11);
+    ctx.lineWidth=1.7-k*0.45;
+    ctx.beginPath();
+    ctx.moveTo(-L*0.16, off*0.30);
+    ctx.quadraticCurveTo(-len*0.48, off+wob*(1+k), -len, off*1.45+wob*1.7);
+    ctx.stroke();
+  }
+
+  /* 2. 主体刀锋形：前半段直线拉出长锥（锐），后半段圆收（散）
+        原来用对称贝塞尔，最宽点靠前 + 弧线圆润 → 看着像橄榄球而不是剑气 */
+  ctx.beginPath();
+  ctx.moveTo(L*0.52,0);                                  // 剑尖
+  ctx.lineTo(-L*0.05,-W*0.62);                           // 上缘直锥（薄而利）
+  ctx.quadraticCurveTo(-L*0.32,-W, -L*0.46,-W*0.20);     // 后半鼓出再收
+  ctx.quadraticCurveTo(-L*0.50,0, -L*0.46,W*0.20);
+  ctx.quadraticCurveTo(-L*0.32,W, -L*0.05,W*0.62);
+  ctx.lineTo(L*0.52,0);                                  // 下缘直锥回到剑尖
+  ctx.closePath();
+  const g=ctx.createLinearGradient(L*0.52,0,-L*0.50,0);
+  g.addColorStop(0,   'rgba(255,255,255,0.96)');   // 只有剑尖一线是纯白
+  g.addColorStop(0.14,_ac(b.color,0.96));
+  g.addColorStop(0.52,_ac(b.color,0.78));
+  g.addColorStop(0.84,_ac(b.color,0.22));
+  g.addColorStop(1,   _ac(b.color,0));
+  ctx.fillStyle=g;
+  ctx.shadowColor=b.color; ctx.shadowBlur=huge?14:8;
+  ctx.fill();
+
+  /* 3. 亮芯：腰到剑尖的极细白线，撑出锐利感 */
+  ctx.shadowBlur=0;
+  ctx.strokeStyle='rgba(255,255,255,'+(huge?0.95:0.82)+')';
+  ctx.lineWidth=huge?2.4:1.4;
+  ctx.beginPath(); ctx.moveTo(-L*0.24, wob*0.35); ctx.lineTo(L*0.50, 0); ctx.stroke();
+
+  /* 4. 剑尖高光 */
+  ctx.fillStyle='rgba(255,255,255,0.95)';
+  ctx.beginPath(); ctx.arc(L*0.45,0, huge?2.8:1.8, 0, 7); ctx.fill();
+
+  ctx.restore();
+}
 /* ============ 绘制角色（优先用 AI 立绘，失败则程序化） ============ */
 function drawSprite(key,x,y,size,flip,ph,moving,lift,rot,sx,sy,bobMul){
   const arr=IMG[key];
@@ -2458,6 +2625,85 @@ function drawSprite(key,x,y,size,flip,ph,moving,lift,rot,sx,sy,bobMul){
   if(flip) ctx.scale(-1,1);
   if(sx!=null||sy!=null){ ctx.translate(0,size/2); ctx.scale(sx==null?1:sx, sy==null?1:sy); ctx.translate(0,-size/2); }
   ctx.drawImage(im, -size/2, -size/2+bob, size, size);
+  ctx.restore();
+  return true;
+}
+
+/* ============ 分层绘制：头 / 躯干 / 腿 三条独立变换 ============
+   纸片感的根源不是「没动画」，而是「整张立绘做刚性仿射」——
+   身体上下平移时脚也跟着离地，头跟着前倾，整个人像一张贴在屏幕上的纸。
+   这里按体型把图切成三条带，各自绕自己的支点（脚底 / 腰 / 颈）做位移与微旋：
+     · 腿   —— 反向补偿身体起伏，脚始终踩地；落地时以脚为支点压扁
+     · 躯干 —— 与腿反相扭动，胸腔随呼吸伸缩
+     · 头   —— 相位滞后 0.7rad、幅度最大（Q 版大头惯性明显），并抵消整体前倾保持视线水平
+   三条带之间留 6.5% 高的重叠区，上层盖住下层，横向错位时不会露出背景。 */
+const BAND_CUT={
+  hero :[0.485,0.720],   // [头/躯干分界, 躯干/腿分界]
+  sword:[0.485,0.720],
+  mage :[0.460,0.700],   // 法修帽子高，分界上移
+  body :[0.400,0.700]    // 体修头小肩宽，分界下移，避免把胸肌切进头带
+};
+function drawPlayerLayered(p,pose,psx,psy,flip){
+  const arr=IMG[pose.key];
+  if(!arr||!arr.length) return false;
+  const n=arr.length;
+  const im=arr[((Math.floor(pose.ph)%n)+n)%n];
+  if(!im||!im.complete||!im.naturalWidth) return false;
+  const S=84, half=S/2, H=im.naturalHeight, W=im.naturalWidth;
+  const cut=BAND_CUT[G.char]||BAND_CUT.hero;
+  const yHead=cut[0], yLeg=cut[1], OV=0.075;
+
+  const wt=(pose.moving?(p.walkT||0):0);
+  const idle=(pose.idleW==null?0:pose.idleW);
+  const wph=p.wph||0;
+  const sn=Math.sin(wph), lag=Math.sin(wph-0.70);
+  const lift=Math.abs(sn), land=Math.pow(Math.max(0,-sn),1.5);
+  const br=Math.sin(G.t*1.9);
+  const fs=flip?-1:1;
+
+  let legDx=0,legDy=0,legSy=1, torDx=0,torDy=0,torRot=0,torSy=1, hdDx=0,hdDy=0,hdRot=0;
+  if(wt>0.01){
+    legDx =  sn*3.4*wt*fs;                    // 腿带接缝在腰部（袍摆），横移最安全
+    legDy =  lift*3.2*wt;                     // 反向补偿：脚别跟着整身上天
+    legSy =  1 - land*0.055*wt;
+    torDx = -sn*0.7*wt*fs;                    // 躯干以「转」为主、「移」为辅
+    torDy = -lift*0.9*wt;
+    torRot=  sn*0.030*wt*fs;
+    torSy =  1 + (lift*0.018 - land*0.040)*wt;
+    hdDx  = -lag*0.9*wt*fs;                   // 头绕颈点旋转，平移只留一点点，避免脱臼感
+    hdDy  = -lift*0.5*wt;
+    hdRot =  lag*0.055*wt*fs;
+  }
+  if(idle>0.01){
+    torSy += br*0.012*idle;
+    hdDy  += -br*0.8*idle;
+    hdRot +=  br*0.007*idle;
+  }
+  hdRot -= pose.rot*0.55;                     // 整体前倾时头保持相对竖直
+  torRot-= pose.rot*0.18;
+
+  function band(y0,y1,dx,dy,rot,sys){
+    const sy0=y0*H, sh=(y1-y0)*H;
+    const dy0=-half+y0*S, dh=(y1-y0)*S;
+    ctx.save();
+    ctx.translate(dx,dy);
+    ctx.translate(0,dy0+dh);                  // 支点：该带底边中心
+    if(rot) ctx.rotate(rot);
+    if(sys!==1) ctx.scale(1,sys);
+    ctx.translate(0,-(dy0+dh));
+    ctx.drawImage(im,0,sy0,W,sh,-half,dy0,S,dh);
+    ctx.restore();
+  }
+
+  ctx.save();
+  ctx.imageSmoothingQuality='medium';         // 84px 缩放重采样；high 太吃 CPU，medium 是性价比拐点
+  ctx.translate(p.x+pose.ox, p.y-20+pose.oy-(p.lift||0));
+  if(pose.rot) ctx.rotate(pose.rot);
+  if(flip) ctx.scale(-1,1);
+  ctx.translate(0,half); ctx.scale(psx,psy); ctx.translate(0,-half);
+  band(yLeg-OV/2, 1,            legDx, legDy, 0,      legSy);   // 腿先画，腰部被躯干盖住
+  band(yHead-OV/2, yLeg+OV/2,   torDx, torDy, torRot, torSy);   // 躯干
+  band(0, yHead+OV/2,           hdDx,  hdDy,  hdRot,  1);       // 头最后画，盖住颈口
   ctx.restore();
   return true;
 }
@@ -2515,6 +2761,7 @@ function playerPose(p){
     pose.sx -= _br*0.011;
     pose.oy += _br*1.7;
   }
+  pose.idleW = _idle ? (1-_wt) : 0;   // 静止权重：攻击/受击时为 0，别叠呼吸
   return pose;
 }
 /* 残影（拖影）*/
@@ -2584,7 +2831,7 @@ function drawPlayer(p){
   const psx=Math.max(0.56,_pt)*pose.sx;                 // 转身时横向压扁，最小 56%
   const psy=pose.sy*(1+(1-_pt)*0.05);                   // 压扁同时略拉高，像转体
   ctx.save(); if(flash) ctx.globalAlpha=0.42;
-  const pdrawn=drawSprite(pose.key,p.x+pose.ox,p.y-20+pose.oy,84,pfl,pose.ph,pose.moving,p.lift,pose.rot,psx,psy,0);
+  const pdrawn=drawPlayerLayered(p,pose,psx,psy,pfl);
   ctx.restore();
   if(pdrawn) return;
   // 程序化回退
@@ -2733,6 +2980,7 @@ function drawDragon(b,el,ang){
   ctx.fillStyle=hg; ctx.beginPath(); ctx.arc(hx,hy,17,0,7); ctx.fill();
 }
 function drawMonster(e,ang){
+  if(e.dummy){ drawDummy(e); return; }
   const mv=(e.sp||0)>0;
   if(e.elite){
     ctx.save(); ctx.globalAlpha=.5; ctx.strokeStyle=e.affix.c; ctx.lineWidth=3;
@@ -2880,6 +3128,7 @@ function tryDash(){
 /* ============ 更新 ============ */
 function update(dt){
   G.time+=dt; G.t+=dt;
+  if(G.test && G.scene==='level') testTickStats(dt);
   const p=G.player;
   pollGamepad();
   G.difficulty=Math.floor(G.time/22);
@@ -2964,7 +3213,7 @@ function update(dt){
   }
 
   // 相机
-  G.cam.x=clamp(p.x-VW/2,0,WW-VW); G.cam.y=clamp(p.y-VH/2,0,WH-VH);
+  G.cam.x=clamp(p.x-VW/2,0,WW-VW); G.cam.y=clamp(p.y-VH/2-(G.test?60:0),0,WH-VH);
 
   // 大厅 / 关内：交互检测
   if(G.scene==='hub'){
@@ -3279,6 +3528,16 @@ function update(dt){
       if(Math.random()<dt*20) burst(e.x+rnd(-7,7), e.y-6+rnd(-4,4), '#ff9a3a', 1);
     }
     if(e.dead) continue;
+    if(e.dummy){                                   /* 木桩：不追不打，只做受击摆动 */
+      if(e.flash>0) e.flash-=dt*4;
+      e.swayV=(e.swayV||0)-(e.sway||0)*86*dt;
+      e.swayV*=(1-Math.min(1,dt*7));
+      if(e.swayV>4) e.swayV=4; else if(e.swayV<-4) e.swayV=-4;
+      e.sway=(e.sway||0)+e.swayV*dt;
+      if(e.sway>0.06) e.sway=0.06; else if(e.sway<-0.06) e.sway=-0.06;
+      e.kx=0; e.ky=0;
+      continue;
+    }
     const a=Math.atan2(p.y-e.y,p.x-e.x);
     const ed=Math.hypot(p.x-e.x,p.y-e.y);
     let chasing=true;
@@ -3747,7 +4006,7 @@ function update(dt){
     }
   }
   // 路口：清剿 / 斩王 / 猎杀 结束后现出，走入即过关（守阵与护送直接结算）
-  if(G.scene==='level' && !G.goalDone && !G.over){
+  if(G.scene==='level' && !G.test && !G.goalDone && !G.over){
     const o=G.obj;
     const ready = (o && (o.type==='hold'||o.type==='escort')) ? false
                 : (o && o.type==='hunt') ? (o.cleared||o.left<=0)
@@ -3895,6 +4154,13 @@ function hurtEnemy(e,dmg,opt){
     if(e.shield<=0){ e.shield=0; burst(e.x,e.y,'#4f8fc0',18); floatText(e.x,e.y-e.r-26,'破盾','#79b8e8'); }
   }
   if(dmg>0){
+    if(e.dummy){                                   /* 木桩：只记账，不扣血 */
+      G.dmgSum=(G.dmgSum||0)+dmg; G.dmgN=(G.dmgN||0)+1;
+      if(dmg>(G.dmgMax||0)) G.dmgMax=dmg;
+      if(isCrit) G.critN=(G.critN||0)+1;
+      const _sg=(G.player && e.x<G.player.x)?-1:1;
+      e.swayV=(e.swayV||0)+_sg*Math.min(1.8, 0.2+dmg*0.005);
+    }
     e.hp-=dmg;
     if(isCrit){                                        // 暴击：大号描边字 + 额外顿帧 + 更亮的迸溅
       floatText(e.x,e.y-e.r-(e.shield>0?34:18), Math.round(dmg), (opt&&opt.critCol)||'#ffd873', {size:24, oc:'#7d2418'});
@@ -3907,7 +4173,8 @@ function hurtEnemy(e,dmg,opt){
       floatText(e.x,e.y-e.r-(e.shield>0?22:6), Math.round(dmg), (opt&&opt.color)||'#ef6b52', {size:15});
     }
   }
-  if(e.hp<=0) killEnemy(e);
+  if(e.dummy) e.hp=e.maxhp;                        /* 木桩永不见底 */
+  else if(e.hp<=0) killEnemy(e);
   return dmg;
 }
 /* ---- 连杀：3 秒内不断斩杀即续连，每 5 连给一小口回报 ---- */
@@ -4486,11 +4753,7 @@ function render(){
         ctx.shadowBlur=0;
       }
     } else {
-      ctx.shadowColor=b.color; ctx.shadowBlur=b.t5?20:10; ctx.strokeStyle=b.color;
-      ctx.lineWidth=b.t5?b.r*1.25:b.r*0.6;
-      const tl=b.t5?0.05:0.026;
-      ctx.beginPath(); ctx.moveTo(b.x,b.y); ctx.lineTo(b.x-b.vx*tl,b.y-b.vy*tl); ctx.stroke();
-      ctx.shadowBlur=0;
+      drawBladeBolt(b);          // 剑气（梭形 + 气丝），不再是等宽长条
     }
   }
   // 落雷预警 + 闪电
@@ -4620,12 +4883,14 @@ function render(){
   ctx.font='700 17px sans-serif'; ctx.fillStyle='#d4604a'; ctx.fillText(G.kills,112,35);
   ctx.fillStyle='#7fb89a'; ctx.fillText(G.level,188,35);
   ctx.textAlign='center'; ctx.font='11.5px "Kaiti SC",KaiTi,serif'; ctx.fillStyle='#8d877c';
-  ctx.fillText((G.endless? ('无尽荒潮 · 第 '+G.endless.floor+' 层　目标 '+G.obj.label+' · ')
+  ctx.fillText(G.test? ('试炼场 · 木桩 · '+G.season.n+'天象')
+    : (G.endless? ('无尽荒潮 · 第 '+G.endless.floor+' 层　目标 '+G.obj.label+' · ')
                           : ('第 '+G.lv.idx+' / '+LEVELS.length+' 关 · '+G.lv.name+' · '))+G.df.name+G.season.n+
     (G.theme?(' · '+G.theme.n):'')+(G.affix?(' · '+G.affix.n):''), VW/2, 17);
   ctx.font='700 17px STKaiti,KaiTi,serif'; ctx.fillStyle='#ece7db';
-  ctx.fillText(objLabel()+
-    ((G.scene==='level'&&G.enemies.length>0&&G.enemies.length<=3)?('　残妖 '+G.enemies.length):''), VW/2, 37);
+  ctx.fillText(G.test? ('DPS '+fmtInt(G.dps||0))
+    : (objLabel()+
+    ((G.scene==='level'&&G.enemies.length>0&&G.enemies.length<=3)?('　残妖 '+G.enemies.length):'')), VW/2, 37);
   const hw=250,hx=VW-hw-18;
   ctx.fillStyle='rgba(236,231,219,.14)'; ctx.fillRect(hx,11,hw,15);
   ctx.fillStyle='#b8402f'; ctx.fillRect(hx,11,hw*Math.max(0,p.hp/p.maxhp),15);
@@ -4640,8 +4905,11 @@ function render(){
     ctx.fillText(chg?('蓄力中 · '+ultName()):('灵息已满 · 按 Q 施展【'+ultName()+'】'), VW-18, 41);
   }
   const wp=objProgress();
+  if(!G.test){
   ctx.fillStyle='rgba(236,231,219,.10)'; ctx.fillRect(0,50,VW,4);
   ctx.fillStyle='#c9a24a'; ctx.fillRect(0,50,VW*Math.min(1,wp),4);
+  }
+  if(G.test) drawTestHud();
   // 秘境魔咒
   if(G.daily && G.daily.omens){
     ctx.textAlign='left'; ctx.font='11px "Kaiti SC",KaiTi,serif';
@@ -4849,6 +5117,33 @@ function render(){
   if(G.flash>0){ ctx.fillStyle='rgba(255,252,240,'+(G.flash*0.6).toFixed(3)+')'; ctx.fillRect(0,0,VW,VH); G.flash*=0.85; if(G.flash<0.02)G.flash=0; }
 }
 function fmt(s){ const m=Math.floor(s/60),ss=Math.floor(s%60); return m>0?m+':'+String(ss).padStart(2,'0'):ss+'s'; }
+function fmtInt(n){ n=Math.round(n)||0; return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+/* 试炼场左上角：打击数据面板 */
+function drawTestHud(){
+  const x=16, y=62, w=200, h=98;
+  ctx.save();
+  ctx.fillStyle='rgba(8,9,11,.78)'; ctx.fillRect(x,y,w,h);
+  ctx.strokeStyle='rgba(201,162,74,.42)'; ctx.lineWidth=1; ctx.strokeRect(x,y,w,h);
+  ctx.textAlign='left'; ctx.font='11px "Kaiti SC",KaiTi,serif'; ctx.fillStyle='#c9a24a';
+  ctx.fillText('木 桩 统 计', x+10, y+16);
+  const rows=[
+    ['累计伤害', fmtInt(G.dmgSum||0)],
+    ['每秒伤害', fmtInt(G.dps||0)],
+    ['最高单击', fmtInt(G.dmgMax||0)],
+    ['命中 / 暴击', (G.dmgN||0)+' / '+(G.critN||0)]
+  ];
+  for(let i=0;i<rows.length;i++){
+    const yy=y+35+i*16;
+    ctx.font='11px "Kaiti SC",KaiTi,serif'; ctx.fillStyle='#8d877c'; ctx.textAlign='left';
+    ctx.fillText(rows[i][0], x+10, yy);
+    ctx.font='700 13px sans-serif'; ctx.fillStyle='#ece7db'; ctx.textAlign='right';
+    ctx.fillText(rows[i][1], x+w-10, yy);
+  }
+  ctx.textAlign='left'; ctx.font='10px "Kaiti SC",KaiTi,serif'; ctx.fillStyle='rgba(141,135,124,.85)';
+  ctx.fillText('F3 清零 · Esc 暂停', x+10, y+h-7);
+  ctx.restore();
+}
+
 /* ============ 大厅绘制 ============ */
 
 /* ===== 玄关物件：逐件手绘（有质感 + 光效） ===== */
@@ -6006,7 +6301,7 @@ var TESTCFG=null, TEST_T=null, testFrom=null;
 const TEST_PW='2221';
 const TEST_LS='hc_testcfg_v1';
 
-function testCfgDefault(){ return {w:{sword:3}, p:{}, lv:10, talent:'off', level:1, diff:'normal', tank:true}; }
+function testCfgDefault(){ return {w:{sword:3}, p:{}, lv:10, talent:'off', level:1, diff:'normal', tank:true, season:''}; }
 function loadTestCfg(){
   if(TESTCFG) return TESTCFG;
   let o=null;
@@ -6019,6 +6314,7 @@ function loadTestCfg(){
   if(!DIFFS.some(function(d){ return d.id===o.diff; })) o.diff='normal';
   if(o.talent!=='full') o.talent='off';
   if(o.tank===undefined) o.tank=true;
+  if(typeof o.season!=='string') o.season='';
   TESTCFG=o; return o;
 }
 function saveTestCfg(){ try{ localStorage.setItem(TEST_LS, JSON.stringify(TESTCFG)); }catch(e){} }
@@ -6128,6 +6424,7 @@ function testSetTank(v){ const c=loadTestCfg(); c.tank=!!v; saveTestCfg(); refre
 function testSetLevel(v){ const c=loadTestCfg(); c.level=Math.max(1,Math.min(LEVELS.length,v|0)); saveTestCfg(); refreshTestPanel(); }
 function testStepLevel(d){ testSetLevel((loadTestCfg().level|0)+d); }
 function testSetDiff(id){ const c=loadTestCfg(); c.diff=id; saveTestCfg(); refreshTestPanel(); }
+function testSetSeason(id){ const c=loadTestCfg(); c.season=id||''; saveTestCfg(); refreshTestPanel(); }
 function testPreset(k){
   const c=loadTestCfg();
   c.w={}; c.p={};
@@ -6142,8 +6439,9 @@ function testPanelBody(){
   const inLv=!!(G && G.scene==='level');
   let h='';
   h+='<div style="color:var(--ink3);font-size:12.5px;line-height:1.85;margin-bottom:10px">'+
-    '试炼关<b style="color:var(--gold)">不写存档</b>：不计通关、不给掉落、不解锁成就、不推进本局。'+
-    '调好等级点「进入试炼关」逐档试招；若已在关内，可点「立即应用」当场换等级。</div>';
+    '试炼场<b style="color:var(--gold)">不写存档</b>：不计通关、不给掉落、不解锁成就、不推进本局。'+
+    '场内没有关卡也没有妖，正中一根<b style="color:var(--gold)">打不死的木桩</b>，随便出招看打击效果。'+
+    '左上角记累计伤害 / DPS / 最高单击，<b>F3</b> 清零。</div>';
   h+='<div class="sec">一 键 预 设</div><div style="display:flex;gap:8px;flex-wrap:wrap">'+
     '<button class="chipbtn" onclick="testPreset(\'one\')">全 1 级</button>'+
     '<button class="chipbtn" onclick="testPreset(\'three\')">全 3 级</button>'+
@@ -6187,18 +6485,15 @@ function testPanelBody(){
     '<div class="td">耐揍：气血固定 3000，方便反复看招式；「正常」则按你真实气血</div></div>'+
     '<button class="chipbtn '+(c.tank!==false?'on':'')+'" onclick="testSetTank(1)">耐揍</button>'+
     '<button class="chipbtn '+(c.tank===false?'on':'')+'" onclick="testSetTank(0)">正常</button></div>';
-  const L=LEVELS[Math.max(0,Math.min(LEVELS.length-1,(c.level|0)-1))];
-  h+='<div class="sec">试 炼 关</div>';
-  h+='<div class="tnode" style="flex-wrap:wrap"><div class="info"><div class="tn">第 <b style="color:var(--gold)">'+L.idx+'</b> 关 · '+L.name+'</div>'+
-    '<div class="td">'+(L.boss?'有妖王镇守（可试两阶段招式）':'常规关卡')+'　·　第 5 / 10 / 15 关有妖王</div></div>'+
+  const _sn=(SEASONS.find(function(s){ return s.id===c.season; })||{n:'随关'}).n;
+  h+='<div class="sec">试 炼 场</div>';
+  h+='<div class="tnode" style="flex-wrap:wrap"><div class="info"><div class="tn">天象 <span style="color:var(--gold)">'+_sn+'</span></div>'+
+    '<div class="td">天象会真的生效：冬打滑 · 秋视野收窄 · 夏落雷 · 春回血</div></div>'+
     '<div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">'+
-    '<button class="chipbtn" onclick="testStepLevel(-1)">◀</button>'+
-    [1,5,10,15].map(function(v){ return '<button class="chipbtn '+(L.idx===v?'on':'')+'" onclick="testSetLevel('+v+')">'+v+'</button>'; }).join('')+
-    '<button class="chipbtn" onclick="testStepLevel(1)">▶</button></div></div>';
-  h+='<div class="tnode" style="flex-wrap:wrap"><div class="info"><div class="tn">难度</div><div class="td">只影响敌人血量与伤害</div></div>'+
-    DIFFS.map(function(d){ return '<button class="chipbtn '+(c.diff===d.id?'on':'')+'" onclick="testSetDiff(\''+d.id+'\')">'+d.name+'</button>'; }).join('')+'</div>';
+    '<button class="chipbtn '+(!c.season?'on':'')+'" onclick="testSetSeason(\'\')">随关</button>'+
+    SEASONS.map(function(s){ return '<button class="chipbtn '+(c.season===s.id?'on':'')+'" onclick="testSetSeason(\''+s.id+'\')">'+s.n+'</button>'; }).join('')+'</div></div>';
   h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">'+
-    '<button class="btn" style="margin-top:0" onclick="startTestLevel()">'+(inLv?'重开试炼关':'进入试炼关')+'</button>'+
+    '<button class="btn" style="margin-top:0" onclick="startTestLevel()">'+(inLv?'重开试炼场':'进入试炼场')+'</button>'+
     (inLv?'<button class="chipbtn" onclick="applyTestNow()">立即应用到当前关</button>':'')+
     '<button class="chipbtn" onclick="testBackToHub()">回大厅</button></div>';
   return h;
@@ -6228,7 +6523,7 @@ function applyTestCfg(cfg, live){
 }
 function startTestLevel(){
   const c=loadTestCfg();
-  const idx=Math.max(1, Math.min(LEVELS.length, (c.level|0)||1));
+  const idx=1;                       // 试炼场固定第 1 关（只借它的天象与地貌，不刷妖）
   const df=(DIFFS.find(function(d){ return d.id===c.diff; })||DIFFS[0]).id;
   window.__TEST_ENTER={cfg:JSON.parse(JSON.stringify(c))};
   panelReturn=null;
@@ -6268,7 +6563,7 @@ function settleTest(won){
     '<span>境界 <b>'+G.level+'</b></span><span>法宝 <b>'+Object.keys(G.weapons).length+'</b> 门</span></div>'+
     '<div class="sec">本 次 试 炼 配 置</div><div style="text-align:left">'+(ws||'<span style="color:var(--ink3)">未装备法宝</span>')+'</div>'+
     '<div style="text-align:center;margin-top:20px">'+
-    '<button class="btn" onclick="startTestLevel()">重 开 本 关</button>'+
+    '<button class="btn" onclick="startTestLevel()">重 开 试 炼 场</button>'+
     '<button class="chipbtn" style="margin-left:12px" onclick="openTestPanelFromResult()">测 试 面 板</button>'+
     '<button class="chipbtn" style="margin-left:10px" onclick="testBackToHub()">回 大 厅</button></div>';
   el.classList.add('on');
@@ -6296,7 +6591,7 @@ function openPause(){
       '</div><div class="td">Lv.'+st.lv+' / '+w.max+' · '+wDesc(id,st.lv)+'</div></div></div>';
   }).join('');
   const inHub=(G.scene==='hub');
-  const cur=inHub? '大厅（玄关）' : ('已斩 '+G.kills+' / '+G.killTarget+(G.exit?' · 下一关路口已现':' · 尚在寻妖'));
+  const cur=inHub? '大厅（玄关）' : (G.test? '试炼场 · 木桩（打不死）' : ('已斩 '+G.kills+' / '+G.killTarget+(G.exit?' · 下一关路口已现':' · 尚在寻妖')));
   el.innerHTML='<div class="mbrand">暂 停</div>'+
     '<div class="stat-row"><span>'+(inHub?'玄关 · 荒潮之厅':('第 '+G.lv.idx+' / '+LEVELS.length+' 关 · '+G.lv.name))+'</span><span>'+G.df.name+'</span><span>'+G.season.n+'</span>'+
       '<span>境界 <b>'+G.level+'</b></span><span>斩杀 <b>'+G.kills+'</b></span><span>存活 <b>'+fmt(G.time)+'</b></span></div>'+
