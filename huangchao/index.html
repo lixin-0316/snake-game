@@ -530,7 +530,7 @@ function saveProfile(){
 function saveStateText(){
   return '存档 · '+saveSrc+' · v'+SAVE_VER+' · 等级 '+P.level+' · 天赋点 '+P.tp+' · 灵石 '+P.stone;
 }
-function tLv(id){ return P.talents[id]||0; }
+function tLv(id){ if(TEST_T && TEST_T[id]!=null) return TEST_T[id]; return P.talents[id]||0; }
 function gearById(id){ return GEAR.find(g=>g.id===id); }
 function gearLv(id){ return P.gearlv[id]||0; }
 function gearStat(id){ const g=gearById(id); if(!g) return {}; const k=1+gearLv(id)*0.12, o={};
@@ -705,6 +705,7 @@ function buildHub(){
     {id:'gear',   x:WW/2,    y:WH*0.80,  r:82,  name:'衣冠架',   hint:'装备与道具', color:'#b4aea1', kind:'rack'},
     {id:'save',   x:WW*0.80, y:WH*0.68,  r:82,  name:'存档书架', hint:'备份存档', color:'#7fb0d6', kind:'shelf'},
     {id:'stats',  x:WW*0.20, y:WH*0.44,  r:78,  name:'战绩碑',   hint:'看看战绩', color:'#c9a24a', kind:'stele'},
+    {id:'test',   x:WW*0.80, y:WH*0.44,  r:78,  name:'测试路口', hint:'凭口令进入', color:'#8f97a6', kind:'testgate'},
   ];
   const _ar=anyRun();
   if(_ar){
@@ -750,6 +751,7 @@ function genHubVeg(){
 }
 function enterHub(){
   if(!P) loadProfile();
+  TEST_T=null;
   G=newState('hub', DIFFS[0], baseMods());
   WW=HUBW; WH=HUBH;
   G.lv=LEVELS[0];
@@ -772,6 +774,8 @@ function enterHub(){
 /* ---------- 关内 ---------- */
 function enterLevel(levelId, diffId, dailyCfg){
   if(!P) loadProfile();
+  const _t=window.__TEST_ENTER; window.__TEST_ENTER=null;
+  TEST_T=(_t && _t.cfg && _t.cfg.talent==='full')? testFullTalents() : null;
   const lv=lvById(levelId);
   const df=DIFFS.find(function(d){return d.id===diffId;})||DIFFS[0];
   const mods=baseMods();
@@ -783,6 +787,7 @@ function enterLevel(levelId, diffId, dailyCfg){
     mods.esp=1+Math.min(0.55,(endCfg.floor-1)*0.012);
   }
   G=newState('level', df, mods);
+  if(_t) G.test=true;
   G.lv=lv; G.daily=dailyCfg||null; G.tookHit=false; G.endless=endCfg;
   G.theme=themeFor(lv);
   /* 关卡词缀（秘境用魔咒，不叠词缀） */
@@ -815,6 +820,7 @@ function enterLevel(levelId, diffId, dailyCfg){
   buildClusters(lv);
   G.player.x=WW/2; G.player.y=WH-120;
   G.cam.x=clamp(G.player.x-VW/2,0,WW-VW); G.cam.y=clamp(G.player.y-VH/2,0,WH-VH);
+  if(_t) applyTestCfg(_t.cfg, false);
   /* 记录本关起点快照：阵亡/放弃后重打本关时，恢复到这里的状态（境界与法宝不归零） */
   if(!dailyCfg && !endCfg){
     const _s=runSnapshot();
@@ -871,7 +877,7 @@ function buildClusters(lv){
     const tc=((lv.idx||1)>=6?2:1);
     for(let i=0;i<tc;i++) G.tides.push({at:14+i*17+rnd(0,6), edge:Math.floor(Math.random()*4), fired:false});
   }
-  placeAltar(cx,cy,R);
+  if(!G.test) placeAltar(cx,cy,R);
 }
 /* ============ 荒原祭坛（局内随机事件） ============ */
 /* 位置每次随机：先试环带外侧，再退到内圈，始终避开妖巢与石障 */
@@ -1376,6 +1382,8 @@ function keyAction(e){
 window.__rebind=null;          // 改键时临时接管下一次按键
 addEventListener('keydown',e=>{
   if(window.__rebind){ e.preventDefault(); const f=window.__rebind; window.__rebind=null; f(e.key); return; }
+  if(e.target && (e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT')) return;
+  if(e.key==='F2' && G && G.test){ openTestPanel('pause'); e.preventDefault(); return; }
   if(e.key==='Escape'){ togglePause(); e.preventDefault(); return; }
   if(e.key==='Enter'){ tryInteract(); e.preventDefault(); return; }
   if(e.key==='m'||e.key==='M'){ toggleMute(); e.preventDefault(); return; }
@@ -2840,7 +2848,7 @@ function spawnBoss(px,py,forceKind){
 function bomberBlast(e){
   if(e.dead) return;
   e.dead=true; G.kills++; G.waveKilled++;
-  if(P){ P.codex=P.codex||{}; P.codex[e.type]=(P.codex[e.type]||0)+1; }
+  if(P && !(G&&G.test)){ P.codex=P.codex||{}; P.codex[e.type]=(P.codex[e.type]||0)+1; }
   const R=120;
   G.waves.push({x:e.x,y:e.y,r:10,max:R,hit:new Set(),dmg:0,color:'#ff9a52'});
   burst(e.x,e.y,'#ff8a4a',36); burst(e.x,e.y,'#ffd873',20);
@@ -3920,7 +3928,7 @@ function killEnemy(e){
   addCombo(e);
   if(P&&P.stats){ P.stats.kills++; if(e.boss) P.stats.boss++; if(e.elite) P.stats.elite++; }
   if(e.tide){ G.stoneBonus=(G.stoneBonus||0)+9; floatText(e.x,e.y-30,'赏 +9','#dcb45e'); }
-  if(P){ P.codex=P.codex||{}; P.codex[e.type]=(P.codex[e.type]||0)+1; }
+  if(P && !(G&&G.test)){ P.codex=P.codex||{}; P.codex[e.type]=(P.codex[e.type]||0)+1; }
   G.energy=Math.min(100, G.energy+(e.boss?34:(e.elite?10:5))*((G.mods&&G.mods.energy)||1));
   G.hitStop=Math.max(G.hitStop, e.boss?0.1:0.035);
   burst(e.x,e.y,e.color,e.boss?46:14);
@@ -3997,6 +4005,7 @@ function rwLabel(rw){ if(!rw) return '';
   }).join(' · '); }
 function achOn(id){ return !!(P && P.ach && P.ach[id]); }
 function checkAch(silent){
+  if(G && G.test) return [];
   if(!P) return [];
   P.ach=P.ach||{};
   const got=[];
@@ -5317,6 +5326,61 @@ function drawAltar(){
   ctx.shadowBlur=0; ctx.textAlign='left';
   ctx.restore();
 }
+/* 测试路口：半塌的旧石门，门上铁锁，门缝透出冷光 */
+function drawObjTestGate(o,near,t){
+  const pu=0.5+0.5*Math.sin(t*1.8);
+  hubShadow(o,66,16,0.52);
+  hubGlow(o,90,0.07+pu*0.05,'132,146,172');
+  /* 门洞 */
+  const g=ctx.createLinearGradient(0,o.y-78,0,o.y+44);
+  g.addColorStop(0,'rgba(14,16,22,0.20)');
+  g.addColorStop(0.55,'rgba(16,19,26,'+(0.62+pu*0.08).toFixed(3)+')');
+  g.addColorStop(1,'rgba(8,9,13,0.92)');
+  ctx.fillStyle=g;
+  ctx.beginPath();
+  ctx.moveTo(o.x-38,o.y+44); ctx.lineTo(o.x-38,o.y-24);
+  ctx.quadraticCurveTo(o.x,o.y-72,o.x+38,o.y-24);
+  ctx.lineTo(o.x+38,o.y+44); ctx.closePath(); ctx.fill();
+  /* 门缝冷光（上下渐隐） */
+  const lg=ctx.createLinearGradient(0,o.y-64,0,o.y+44);
+  lg.addColorStop(0,'rgba(150,175,215,0)');
+  lg.addColorStop(0.55,'rgba(150,175,215,'+(0.13+pu*0.10).toFixed(3)+')');
+  lg.addColorStop(1,'rgba(150,175,215,0)');
+  ctx.strokeStyle=lg; ctx.lineWidth=2.4;
+  ctx.beginPath(); ctx.moveTo(o.x,o.y-64); ctx.lineTo(o.x,o.y+44); ctx.stroke();
+  /* 两侧门框石柱 */
+  for(const sd of [-1,1]){
+    const px=o.x+sd*50;
+    ctx.fillStyle='rgba(5,6,8,.44)'; ctx.beginPath(); ctx.ellipse(px,o.y+40,15,6,0,0,7); ctx.fill();
+    ctx.fillStyle=stoneGrad(px-8,px+8); ctx.fillRect(px-8,o.y-60,16,100);
+    ctx.strokeStyle=o.color; ctx.globalAlpha=near?0.85:0.45; ctx.lineWidth=1.4;
+    ctx.strokeRect(px-8,o.y-60,16,100); ctx.globalAlpha=1;
+    ctx.fillStyle='#2b323b'; ctx.fillRect(px-11,o.y-68,22,10);
+  }
+  /* 横梁 */
+  ctx.fillStyle='#2b323b'; ctx.fillRect(o.x-60,o.y-78,120,12);
+  ctx.strokeStyle=o.color; ctx.globalAlpha=near?0.90:0.50; ctx.lineWidth=1.4;
+  ctx.strokeRect(o.x-60,o.y-78,120,12); ctx.globalAlpha=1;
+  /* 横梁上三道符纹（依次明灭） */
+  for(let k=-1;k<=1;k++){
+    const a=0.30+0.45*Math.max(0,Math.sin(t*2.2+k*1.1));
+    ctx.fillStyle='rgba(150,190,225,'+a.toFixed(2)+')';
+    ctx.beginPath(); ctx.arc(o.x+k*18,o.y-72,2.1,0,7); ctx.fill();
+  }
+  /* 铁锁 */
+  const ly=o.y+6+Math.sin(t*1.6)*1.2;
+  ctx.strokeStyle='rgba(196,206,222,'+(0.55+pu*0.30).toFixed(2)+')'; ctx.lineWidth=3;
+  ctx.beginPath(); ctx.arc(o.x,ly-10,8.5,Math.PI,0); ctx.stroke();
+  ctx.fillStyle='#3a4250';
+  ctx.beginPath();
+  ctx.moveTo(o.x-10,ly-10); ctx.lineTo(o.x+10,ly-10); ctx.lineTo(o.x+10,ly+11);
+  ctx.lineTo(o.x-10,ly+11); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(214,222,236,.55)'; ctx.lineWidth=1; ctx.stroke();
+  /* 锁孔 */
+  ctx.fillStyle='rgba(140,200,220,'+(0.50+pu*0.45).toFixed(2)+')';
+  ctx.beginPath(); ctx.arc(o.x,ly-2,2.1,0,7); ctx.fill();
+  ctx.fillRect(o.x-1,ly+0.5,2,5);
+}
 function drawHubObj(o){
   const near=(G.prompt===o), t=G.t;
   ctx.save();
@@ -5328,6 +5392,7 @@ function drawHubObj(o){
   else if(o.kind==='rack'||o.kind==='gear') drawObjGear(o,near,t);
   else if(o.kind==='shelf'||o.kind==='save') drawObjSave(o,near,t);
   else if(o.kind==='stele'||o.kind==='stats') drawObjStats(o,near,t);
+  else if(o.kind==='testgate') drawObjTestGate(o,near,t);
   /* 交互提示：脚下光环 + 光柱 */
   const rd=o.r*0.52;
   ctx.save();
@@ -5424,6 +5489,7 @@ function hubHud(p){
 function gameOver(){ G.over=true; if(G.player) G.player.charging=false; settle(false); }
 
 function settle(won){
+  if(G.test){ settleTest(won); return; }
   if(G.settled) return; G.settled=true; G.over=true;
   const df=G.df, mb=G.mb, mo=G.mods||{}, lvi=G.lv.idx||1;
   let exp=Math.round((8 + G.kills*1.1 + (won? lvi*16+42 : 0)) * df.exp * (mb.expMul||1) * (mo.exp||1) * (won?1:0.45));
@@ -5830,7 +5896,8 @@ function openPanel(type, from){
         '<span style="color:var(--ink3);font-size:12px">存档版本 v'+SAVE_VER+'</span>'+
       '</div>';
   }
-  el.innerHTML='<div class="mbrand" style="font-size:24px">'+({talent:'天 赋',gear:'装备与道具',shop:'商 铺',save:'存 档',diff:'挑 战 路 口',char:'引 路 人',daily:'秘 境',settings:'设 置',stats:'战 绩 碑'}[type]||'')+'</div>'+body+
+  if(type==='test') body+=testPanelBody();
+  el.innerHTML='<div class="mbrand" style="font-size:24px">'+({talent:'天 赋',gear:'装备与道具',shop:'商 铺',save:'存 档',diff:'挑 战 路 口',char:'引 路 人',daily:'秘 境',settings:'设 置',stats:'战 绩 碑',test:'测 试 路 口'}[type]||'')+'</div>'+body+
     '<div style="text-align:center;margin-top:24px"><button class="btn" onclick="panelBack()">返回</button></div>';
   el.classList.add('on');
 }
@@ -5853,6 +5920,7 @@ function resetBinds(){ P.binds=null; binds(); saveProfile(); openPanel('settings
 function panelBack(){
   const el=document.getElementById('panelScreen'); if(el) el.classList.remove('on');
   if(panelReturn==='pause'){ panelReturn=null; openPause(); }
+  else if(panelReturn==='test'){ panelReturn=null; closeTestPanel(); }
   else { panelReturn=null; showMenu(); }
 }
 function nodeById(id){ for(const br of TALENTS){ const x=br.nodes.find(function(n){return n.id===id;}); if(x) return x; } return null; }
@@ -5917,6 +5985,7 @@ function tryInteract(){
   else if(o.id==='gear') openPanel('gear');
   else if(o.id==='save') openPanel('save');
   else if(o.id==='stats') openPanel('stats');
+  else if(o.id==='test') openTestGate();
 }
 /* 开始一局挑战 */
 function enterRun(diffId){
@@ -5931,6 +6000,280 @@ function resetRun(diffId){
   enterLevel(1, diffId);
 }
 window.resetRun=resetRun;
+/* ============ 测试路口（口令 2221） ============ */
+/* 原则：试炼关一律不写存档 —— 不计通关、不给掉落、不解锁成就、不推进本局 */
+var TESTCFG=null, TEST_T=null, testFrom=null;
+const TEST_PW='2221';
+const TEST_LS='hc_testcfg_v1';
+
+function testCfgDefault(){ return {w:{sword:3}, p:{}, lv:10, talent:'off', level:1, diff:'normal', tank:true}; }
+function loadTestCfg(){
+  if(TESTCFG) return TESTCFG;
+  let o=null;
+  try{ o=JSON.parse(localStorage.getItem(TEST_LS)||'null'); }catch(e){ o=null; }
+  if(!o || typeof o!=='object') o=testCfgDefault();
+  o.w=(o.w && typeof o.w==='object')? o.w : {};
+  o.p=(o.p && typeof o.p==='object')? o.p : {};
+  if(typeof o.lv!=='number') o.lv=10;
+  o.level=Math.max(1, Math.min(LEVELS.length, (o.level|0)||1));
+  if(!DIFFS.some(function(d){ return d.id===o.diff; })) o.diff='normal';
+  if(o.talent!=='full') o.talent='off';
+  if(o.tank===undefined) o.tank=true;
+  TESTCFG=o; return o;
+}
+function saveTestCfg(){ try{ localStorage.setItem(TEST_LS, JSON.stringify(TESTCFG)); }catch(e){} }
+function testFullTalents(){
+  const o={};
+  for(const br of TALENTS) for(const nd of br.nodes) o[nd.id]=nd.max;
+  return o;
+}
+/* 面板里的描述（不依赖 G，纯看配置） */
+function testWDesc(id,lv){
+  const W=WEAPONS[id];
+  if(!W || !(lv>0)) return '未装备';
+  const t=W.tiers[Math.max(0, Math.min(W.max, (lv|0))-1)];
+  if((lv|0)>=W.max && t.paths){
+    const p=t.paths[loadTestCfg().p[id]||'a'];
+    if(p) return '★ '+p.n+'：'+p.d;
+  }
+  return 'Lv.'+lv+'：'+t.d;
+}
+
+/* ---------- 口令门 ---------- */
+function testGateEl(){
+  let el=document.getElementById('testGate');
+  if(!el){
+    el=document.createElement('div');
+    el.className='overlay';
+    el.id='testGate';
+    document.getElementById('stage').appendChild(el);
+  }
+  return el;
+}
+function openTestGate(){
+  if(!G || G.scene!=='hub') return;
+  const ps=document.getElementById('panelScreen');
+  if(ps && ps.classList.contains('on')) return;
+  const cur=document.getElementById('testGate');
+  if(cur && cur.classList.contains('on')){
+    const i=document.getElementById('testPw'); if(i) i.focus();
+    return;
+  }
+  testFrom='hub';
+  const el=testGateEl();
+  el.innerHTML='<div class="mbrand" style="font-size:24px">测 试 路 口</div>'+
+    '<div style="color:var(--ink3);font-size:13px;line-height:1.95;max-width:470px;margin:8px auto 0">'+
+    '此处不对外。凭口令进入，进去后可任意指定各门法宝的等级与觉醒路线，逐档试招。</div>'+
+    '<div style="margin-top:18px"><input id="testPw" type="password" inputmode="numeric" maxlength="8" '+
+      'onkeydown="if(event.key===\'Enter\'){event.preventDefault();submitTestPw();}" '+
+      'style="width:196px;text-align:center;letter-spacing:.4em;font-size:20px;padding:9px 12px;'+
+      'background:rgba(8,9,11,.82);color:var(--ink);border:1px solid var(--line);border-radius:3px;font-family:inherit"></div>'+
+    '<div id="testPwMsg" style="height:20px;margin-top:8px;font-size:12.5px;color:var(--ink3)"></div>'+
+    '<div style="display:flex;gap:12px;justify-content:center">'+
+      '<button class="btn" style="margin-top:0" onclick="submitTestPw()">进 入</button>'+
+      '<button class="chipbtn" onclick="closeTestGate()">离 开</button></div>';
+  el.classList.add('on');
+  if(G) G.paused=true;
+  setTimeout(function(){ const i=document.getElementById('testPw'); if(i){ i.value=''; i.focus(); } }, 50);
+}
+function closeTestGate(){
+  const el=document.getElementById('testGate'); if(el) el.classList.remove('on');
+  if(G && G.scene==='hub'){ const any=document.querySelector('.overlay.on'); if(!any) G.paused=false; }
+}
+function submitTestPw(){
+  const i=document.getElementById('testPw');
+  const v=((i&&i.value)||'').trim();
+  const m=document.getElementById('testPwMsg');
+  if(v===TEST_PW){
+    closeTestGate(); loadTestCfg();
+    beep(880,0.10,'sine',0.05); toast('口令正确 · 测试路口已开');
+    openTestPanel('hub');
+  } else {
+    if(m){ m.textContent='口令不对'; m.style.color='var(--cinnabar)'; }
+    if(i){ i.value=''; i.focus(); }
+    beep(170,0.12,'square',0.04);
+  }
+}
+
+/* ---------- 试炼面板 ---------- */
+function openTestPanel(from){
+  testFrom=from || ((G && G.scene==='level')? 'pause' : 'hub');
+  loadTestCfg();
+  const ps=document.getElementById('pauseScreen'); if(ps) ps.classList.remove('on');
+  openPanel('test','test');
+}
+function closeTestPanel(){
+  const el=document.getElementById('panelScreen'); if(el) el.classList.remove('on');
+  if(G && G.scene==='level'){ G.paused=false; G.pauseOn=false; }
+  else if(G && G.scene==='hub'){ G.paused=false; }
+  else showStart();
+}
+function refreshTestPanel(){
+  const el=document.getElementById('panelScreen');
+  if(!el || !el.classList.contains('on')) return;
+  const st=el.scrollTop;
+  openPanel('test','test');
+  el.scrollTop=st;
+}
+function testSetW(id,lv){
+  const c=loadTestCfg();
+  if(lv<=0) delete c.w[id]; else c.w[id]=lv;
+  if(lv<WEAPONS[id].max) delete c.p[id];
+  saveTestCfg(); refreshTestPanel();
+}
+function testSetP(id,p){ const c=loadTestCfg(); c.p[id]=(p==='b'?'b':'a'); saveTestCfg(); refreshTestPanel(); }
+function testSetLv(v){ const c=loadTestCfg(); c.lv=v; saveTestCfg(); refreshTestPanel(); }
+function testSetTalent(v){ const c=loadTestCfg(); c.talent=(v==='full'?'full':'off'); saveTestCfg(); refreshTestPanel(); }
+function testSetTank(v){ const c=loadTestCfg(); c.tank=!!v; saveTestCfg(); refreshTestPanel(); }
+function testSetLevel(v){ const c=loadTestCfg(); c.level=Math.max(1,Math.min(LEVELS.length,v|0)); saveTestCfg(); refreshTestPanel(); }
+function testStepLevel(d){ testSetLevel((loadTestCfg().level|0)+d); }
+function testSetDiff(id){ const c=loadTestCfg(); c.diff=id; saveTestCfg(); refreshTestPanel(); }
+function testPreset(k){
+  const c=loadTestCfg();
+  c.w={}; c.p={};
+  if(k!=='clear'){
+    const lv=(k==='one')?1:(k==='three'?3:5);
+    for(const id in WEAPONS){ c.w[id]=lv; if(lv>=5) c.p[id]=(k==='fiveB'?'b':'a'); }
+  }
+  saveTestCfg(); refreshTestPanel();
+}
+function testPanelBody(){
+  const c=loadTestCfg();
+  const inLv=!!(G && G.scene==='level');
+  let h='';
+  h+='<div style="color:var(--ink3);font-size:12.5px;line-height:1.85;margin-bottom:10px">'+
+    '试炼关<b style="color:var(--gold)">不写存档</b>：不计通关、不给掉落、不解锁成就、不推进本局。'+
+    '调好等级点「进入试炼关」逐档试招；若已在关内，可点「立即应用」当场换等级。</div>';
+  h+='<div class="sec">一 键 预 设</div><div style="display:flex;gap:8px;flex-wrap:wrap">'+
+    '<button class="chipbtn" onclick="testPreset(\'one\')">全 1 级</button>'+
+    '<button class="chipbtn" onclick="testPreset(\'three\')">全 3 级</button>'+
+    '<button class="chipbtn" onclick="testPreset(\'fiveA\')">全 5 级 · 甲</button>'+
+    '<button class="chipbtn" onclick="testPreset(\'fiveB\')">全 5 级 · 乙</button>'+
+    '<button class="chipbtn" onclick="testPreset(\'clear\')">全部卸下</button></div>';
+  h+='<div class="sec">法 宝 等 级　<span style="color:var(--ink3);font-size:12px;font-weight:400">0 = 不装备</span></div>';
+  for(const id in WEAPONS){
+    const W=WEAPONS[id], lv=c.w[id]||0;
+    let row='<div class="tnode" style="flex-wrap:wrap">'+
+      '<div class="info"><div class="tn">'+W.name+' <span style="color:'+(lv?'var(--gold)':'var(--ink3)')+'">'+(lv?('Lv.'+lv+' / '+W.max):'未装备')+'</span></div>'+
+      '<div class="td">'+testWDesc(id,lv)+'</div>';
+    if(lv>0 && lv<W.max) row+='<div class="td" style="color:var(--ink3);font-size:12px">下一级：'+W.tiers[lv].d+'</div>';
+    row+='</div>';
+    row+='<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">';
+    for(let i=0;i<=W.max;i++)
+      row+='<button class="chipbtn '+(lv===i?'on':'')+'" style="min-width:32px;padding:5px 7px" onclick="testSetW(\''+id+'\','+i+')">'+i+'</button>';
+    row+='</div></div>';
+    if(lv>=W.max){
+      const p=(c.p[id]==='b')?'b':'a';
+      const pa=W.tiers[W.max-1].paths;
+      row+='<div class="tnode" style="border-color:'+(p==='b'?'var(--gold)':'var(--line)')+'">'+
+        '<div class="info"><div class="tn">觉醒路线 <span style="color:var(--gold)">'+(p==='b'?'乙':'甲')+'</span></div>'+
+        '<div class="td">'+pa[p].n+'：'+pa[p].d+'</div></div>'+
+        '<div style="display:flex;gap:6px">'+
+        '<button class="chipbtn '+(p==='a'?'on':'')+'" onclick="testSetP(\''+id+'\',\'a\')">甲</button>'+
+        '<button class="chipbtn '+(p==='b'?'on':'')+'" onclick="testSetP(\''+id+'\',\'b\')">乙</button>'+
+        '</div></div>';
+    }
+    h+=row;
+  }
+  h+='<div class="sec">境 界 与 天 赋</div>';
+  h+='<div class="tnode" style="flex-wrap:wrap"><div class="info"><div class="tn">境界等级 <span style="color:var(--gold)">'+c.lv+'</span></div>'+
+    '<div class="td">法宝伤害按境界成长，试炼内改动立即生效</div></div>'+
+    [1,5,10,15,20,30].map(function(v){ return '<button class="chipbtn '+(c.lv===v?'on':'')+'" onclick="testSetLv('+v+')">'+v+'</button>'; }).join('')+'</div>';
+  h+='<div class="tnode"><div class="info"><div class="tn">天赋</div>'+
+    '<div class="td">「全满」只在试炼里生效，不动你的存档天赋；改动需重新进关</div></div>'+
+    '<button class="chipbtn '+(c.talent!=='full'?'on':'')+'" onclick="testSetTalent(\'off\')">按存档</button>'+
+    '<button class="chipbtn '+(c.talent==='full'?'on':'')+'" onclick="testSetTalent(\'full\')">全满</button></div>';
+  h+='<div class="tnode"><div class="info"><div class="tn">试炼体质</div>'+
+    '<div class="td">耐揍：气血固定 3000，方便反复看招式；「正常」则按你真实气血</div></div>'+
+    '<button class="chipbtn '+(c.tank!==false?'on':'')+'" onclick="testSetTank(1)">耐揍</button>'+
+    '<button class="chipbtn '+(c.tank===false?'on':'')+'" onclick="testSetTank(0)">正常</button></div>';
+  const L=LEVELS[Math.max(0,Math.min(LEVELS.length-1,(c.level|0)-1))];
+  h+='<div class="sec">试 炼 关</div>';
+  h+='<div class="tnode" style="flex-wrap:wrap"><div class="info"><div class="tn">第 <b style="color:var(--gold)">'+L.idx+'</b> 关 · '+L.name+'</div>'+
+    '<div class="td">'+(L.boss?'有妖王镇守（可试两阶段招式）':'常规关卡')+'　·　第 5 / 10 / 15 关有妖王</div></div>'+
+    '<div style="display:flex;gap:5px;flex-wrap:wrap;justify-content:flex-end">'+
+    '<button class="chipbtn" onclick="testStepLevel(-1)">◀</button>'+
+    [1,5,10,15].map(function(v){ return '<button class="chipbtn '+(L.idx===v?'on':'')+'" onclick="testSetLevel('+v+')">'+v+'</button>'; }).join('')+
+    '<button class="chipbtn" onclick="testStepLevel(1)">▶</button></div></div>';
+  h+='<div class="tnode" style="flex-wrap:wrap"><div class="info"><div class="tn">难度</div><div class="td">只影响敌人血量与伤害</div></div>'+
+    DIFFS.map(function(d){ return '<button class="chipbtn '+(c.diff===d.id?'on':'')+'" onclick="testSetDiff(\''+d.id+'\')">'+d.name+'</button>'; }).join('')+'</div>';
+  h+='<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:12px">'+
+    '<button class="btn" style="margin-top:0" onclick="startTestLevel()">'+(inLv?'重开试炼关':'进入试炼关')+'</button>'+
+    (inLv?'<button class="chipbtn" onclick="applyTestNow()">立即应用到当前关</button>':'')+
+    '<button class="chipbtn" onclick="testBackToHub()">回大厅</button></div>';
+  return h;
+}
+
+/* ---------- 应用配置 ---------- */
+function applyTestCfg(cfg, live){
+  if(!G) return;
+  cfg=cfg||loadTestCfg();
+  const ws={};
+  for(const id in WEAPONS){
+    const W=WEAPONS[id];
+    const lv=Math.max(0, Math.min(W.max, ((cfg.w&&cfg.w[id])|0)));
+    if(lv<1) continue;
+    const o={lv:lv};
+    if(lv>=W.max) o.path=((cfg.p&&cfg.p[id])==='b')?'b':'a';
+    ws[id]=o;
+  }
+  G.weapons=ws;
+  for(const id in WEAPONS){ if(G.wcd && G.wcd[id]!=null) G.wcd[id]=0; }
+  G.level=Math.max(1, (cfg.lv|0)||1);
+  G.energy=100;
+  G.items=[];
+  if(G._baseMaxhp==null) G._baseMaxhp=G.player.maxhp;
+  if(cfg.tank!==false){ G.player.maxhp=Math.max(G._baseMaxhp,3000); G.player.hp=G.player.maxhp; }
+  else { G.player.maxhp=G._baseMaxhp; G.player.hp=Math.min(G.player.hp,G.player.maxhp); }
+}
+function startTestLevel(){
+  const c=loadTestCfg();
+  const idx=Math.max(1, Math.min(LEVELS.length, (c.level|0)||1));
+  const df=(DIFFS.find(function(d){ return d.id===c.diff; })||DIFFS[0]).id;
+  window.__TEST_ENTER={cfg:JSON.parse(JSON.stringify(c))};
+  panelReturn=null;
+  document.querySelectorAll('.overlay').forEach(function(o){ o.classList.remove('on'); });
+  if(G) G.over=true;
+  enterLevel(idx, df);
+}
+function applyTestNow(){
+  if(!G || G.scene!=='level'){ toast('当前不在关卡内'); return; }
+  applyTestCfg(loadTestCfg(), true);
+  closeTestPanel();
+  toast('已应用 · 法宝 '+Object.keys(G.weapons).length+' 门 · 境界 '+G.level);
+}
+function testBackToHub(){
+  panelReturn=null; TEST_T=null;
+  document.querySelectorAll('.overlay').forEach(function(o){ o.classList.remove('on'); });
+  if(G) G.over=true;
+  enterHub();
+}
+function openTestPanelFromResult(){
+  const el=document.getElementById('resultScreen'); if(el) el.classList.remove('on');
+  openTestPanel('hub');
+}
+/* 试炼关结算：只报数据，不写任何存档 */
+function settleTest(won){
+  if(G.settled) return; G.settled=true; G.over=true;
+  TEST_T=null;
+  const el=document.getElementById('resultScreen'); if(!el) return;
+  const ws=Object.keys(G.weapons).map(function(id){
+    const st=G.weapons[id], W=WEAPONS[id];
+    return '<span class="dropitem'+(st.lv>=W.max?' rare':'')+'">'+wName(id,st.lv)+' · Lv.'+st.lv+
+      (st.path?(' · 觉醒'+(st.path==='b'?'乙':'甲')):'')+'</span>';
+  }).join('');
+  el.innerHTML='<div class="mbrand" style="color:var(--gold);font-size:26px">试 炼 收 手</div>'+
+    '<div style="text-align:center;color:var(--ink3);font-size:13px;margin-top:6px">试炼关不计任何进度：无经验 · 无灵石 · 无掉落 · 无成就 · 不写本局</div>'+
+    '<div class="stat-row" style="margin-top:14px"><span>存活 <b>'+fmt(G.time)+'</b></span><span>斩杀 <b>'+G.kills+'</b></span>'+
+    '<span>境界 <b>'+G.level+'</b></span><span>法宝 <b>'+Object.keys(G.weapons).length+'</b> 门</span></div>'+
+    '<div class="sec">本 次 试 炼 配 置</div><div style="text-align:left">'+(ws||'<span style="color:var(--ink3)">未装备法宝</span>')+'</div>'+
+    '<div style="text-align:center;margin-top:20px">'+
+    '<button class="btn" onclick="startTestLevel()">重 开 本 关</button>'+
+    '<button class="chipbtn" style="margin-left:12px" onclick="openTestPanelFromResult()">测 试 面 板</button>'+
+    '<button class="chipbtn" style="margin-left:10px" onclick="testBackToHub()">回 大 厅</button></div>';
+  el.classList.add('on');
+}
+
 /* ============ 暂停菜单 ============ */
 function togglePause(){
   if(!G||G.over||G.goalDone) return;
@@ -5977,6 +6320,7 @@ function openPause(){
       '<button class="chipbtn '+(muted?'':'on')+'" style="margin-left:10px" data-mute-label="m" onclick="toggleMute()">'+muteLabel()+'（M）</button></div>'+
     '<div style="text-align:center;margin-top:14px"><button class="btn" onclick="closePause()">继续（Esc）</button>'+
       '<button class="chipbtn" style="margin-left:12px" onclick="quitToMenu()">返回开始界面</button>'+
+      (G.test? '<button class="chipbtn" style="margin-left:10px;border-color:var(--gold);color:var(--gold)" onclick="openTestPanel(\'pause\')">测试面板（F2）</button>' : '')+
       '<button class="chipbtn" style="margin-left:10px" onclick="enterHub()">返回大厅</button></div>'+
     '<div style="text-align:center;color:var(--ink3);font-size:12px;margin-top:14px">放弃不获得奖励，但本局保留 —— 回到大厅后可继续本关</div>'+
     '<div style="text-align:center;color:var(--ink3);font-size:11px;margin-top:6px">'+saveStateText()+'</div>';
