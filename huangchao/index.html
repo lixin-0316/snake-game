@@ -31,10 +31,10 @@
     -webkit-touch-callout:none; user-select:none; -webkit-user-select:none;
     touch-action:manipulation}
   /* 舞台 = 在「安全区」（扣掉刘海/灵动岛/Home 指示条）内能放下的最大 3:2 画面 */
-  #stage{position:relative;aspect-ratio:3/2;
+  #stage{position:relative;aspect-ratio:3/2;container-type:inline-size;
     --sw:calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right));
     --sh:calc(100vh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
-    width:min(calc(var(--sw) * .96), calc(var(--sh) * .96 * 1.5))}
+    width:min(calc(var(--sw) * .985), calc(var(--sh) * .985 * 1.5))}
   @supports (height:100dvh){
     #stage{--sh:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))}
   }
@@ -88,6 +88,28 @@
   .chipbtn{padding:8px 15px;border-radius:3px;border:1px solid var(--line);background:rgba(236,231,219,.05);color:var(--ink2);font-size:13.5px;cursor:pointer;font-family:inherit}
   .chipbtn:hover{border-color:var(--ink2);color:var(--ink)}
   .chipbtn.on{background:var(--cinnabar);color:#f8f3e7;border-color:var(--cinnabar)}
+  /* ===== 天赋树 v4：三支同源 · 主藤 + 侧枝珠链（SVG 绘制） ===== */
+  /* flex item 一旦设了 overflow，min-height:auto 就不再吃内容高度，会被父级纵向 flex 压成 0 高。
+     必须显式 flex:0 0 auto，否则窄屏下整棵树直接消失 */
+  .taltree2{position:relative;flex:0 0 auto;width:100%;margin:calc(2*var(--v,1px)) auto 0;overflow-x:auto;overflow-y:hidden;max-width:min(100%,860px,calc(100vh - 300px))}
+  /* 宽度全部让给 viewBox 等比缩放：窄屏会整体缩小，但整棵树都在视野里，
+     比「只露出一角 + 横竖两个方向都要滑」好用 */
+  .talsvg{display:block;width:100%;height:auto}
+  .talsvg text{font-family:"Kaiti SC",KaiTi,"STKaiti",serif;user-select:none;-webkit-user-select:none}
+  /* 天赋三支图例：圆点取分支色，进度用粗体白 + 淡色分母 */
+  .talleg{display:flex;justify-content:center;gap:calc(26*var(--v,1px));padding:calc(4*var(--v,1px)) 0 calc(2*var(--v,1px));flex-wrap:wrap}
+  .talleg .tl{display:inline-flex;align-items:center;gap:calc(7*var(--v,1px));font-size:calc(14.5*var(--v,1px));letter-spacing:.06em}
+  .talleg .tl i{width:calc(9*var(--v,1px));height:calc(9*var(--v,1px));border-radius:50%;display:inline-block}
+  .talleg .tl b{color:var(--ink);font-weight:600;margin-left:calc(6*var(--v,1px))}
+  .talleg .tl s{color:rgba(236,231,219,.42);text-decoration:none}
+  .talbead{cursor:pointer}
+  .talbead.lock{cursor:default;pointer-events:none}
+  .talbead:hover circle,.talbead:hover rect{filter:brightness(1.35)}
+  .taltip{position:fixed;display:none;z-index:60;pointer-events:none;max-width:252px;
+    background:rgba(13,14,17,.97);border:1px solid rgba(201,162,74,.42);border-radius:4px;
+    padding:9px 12px;font-size:12.5px;line-height:1.72;color:var(--ink2);white-space:pre-line;
+    box-shadow:0 8px 26px rgba(0,0,0,.62)}
+  .talhint{font-size:calc(12*var(--v,1px));color:var(--ink3);text-align:center;margin-top:calc(13*var(--v,1px))}
   .charrow{display:inline-block;width:28px;height:28px;border-radius:3px;border:1px solid var(--line);margin-right:6px;vertical-align:middle;overflow:hidden;cursor:pointer;background:rgba(236,231,219,.05)}
   .charrow.on{border-color:var(--cinnabar);box-shadow:0 0 0 2px rgba(184,64,47,.3)}
   .charrow img{width:100%;height:100%;object-fit:contain}
@@ -122,6 +144,58 @@
   #rotateTip .rt-s{color:var(--ink2);font-size:14px;line-height:1.9;max-width:302px}
   #rotateTip .rt-b{margin-top:4px;font-size:14px;padding:9px 22px;background:transparent;border-color:var(--line);color:var(--ink2)}
   #rotateTip .rt-b:hover{background:transparent;border-color:var(--ink2);color:var(--ink);box-shadow:none}
+
+  /* ===== 自适应 UI：字号随画布宽度等比放大（画面比例与玩法坐标完全不变） =====
+     --u 的语义 = 「原设计像素的放大倍数」，即写 calc(原px值 * var(--u)) 即可。
+     不支持容器查询的旧浏览器里 --u 未定义，下面所有声明自动失效 -> 回退到原固定字号。 */
+  @supports (container-type:inline-size){
+    #stage{--u:clamp(.66px, calc(100cqw / 860), 3.2px);
+           --v:clamp(.95px, calc(var(--u) * .78), 1.7px)}
+
+    /* —— 开始页：内容垂直居中并撑满画面 —— */
+    #menuScreen{padding:calc(12 * var(--u)) calc(20 * var(--u))}
+    #menuScreen > :first-child{margin-top:auto}
+    #menuScreen > :last-child{margin-bottom:auto}
+    #menuScreen .mbrand{font-size:calc(30 * var(--u));letter-spacing:.42em;text-indent:.42em}
+    #menuScreen .start-desc{font-size:calc(14.4 * var(--u));line-height:2.0;
+      max-width:calc(648 * var(--u));margin:calc(12 * var(--u)) auto 0;text-align:left}
+    #menuScreen .start-stats{margin-top:calc(15 * var(--u));gap:calc(15 * var(--u));font-size:calc(13.4 * var(--u))}
+    #menuScreen .start-stats b{font-size:calc(18.5 * var(--u))}
+    #menuScreen .start-cta{text-align:center;margin-top:calc(17 * var(--u))}
+    #menuScreen .start-cta .btn{margin-top:0;padding:calc(9 * var(--u)) calc(30 * var(--u));font-size:calc(16 * var(--u))}
+    #menuScreen .start-btns{text-align:center;margin-top:calc(12 * var(--u))}
+    #menuScreen .start-btns .chipbtn{padding:calc(6 * var(--u)) calc(12 * var(--u));font-size:calc(13.2 * var(--u))}
+    #menuScreen .start-tips{text-align:center;color:var(--ink3);font-size:calc(12.4 * var(--u));
+      margin-top:calc(12 * var(--u));line-height:1.95}
+    #menuScreen .key{font-size:calc(12.4 * var(--u));padding:0 calc(6 * var(--u))}
+
+    /* —— 新手引导页：同样居中并随画布放大 —— */
+    #teachScreen{padding:calc(12 * var(--u)) calc(20 * var(--u))}
+    #teachScreen > :first-child{margin-top:auto}
+    #teachScreen > :last-child{margin-bottom:auto}
+    #teachScreen .teach-ttl{font-size:calc(26 * var(--u));letter-spacing:.42em;text-indent:.42em}
+    #teachScreen .teach-body{font-size:calc(14 * var(--u));line-height:2.0;color:var(--ink2);
+      max-width:calc(648 * var(--u));margin:calc(14 * var(--u)) auto 0;text-align:left}
+    #teachScreen .key{font-size:calc(12.4 * var(--u));padding:0 calc(6 * var(--u))}
+    #teachScreen .start-cta{text-align:center;margin-top:calc(20 * var(--u))}
+    #teachScreen .start-cta .btn{margin-top:0;padding:calc(9 * var(--u)) calc(30 * var(--u));font-size:calc(16 * var(--u))}
+
+    /* —— 其余面板：温和放大，大屏不刺眼、小屏不费力 —— */
+    .overlay.wide .sec{font-size:calc(19 * var(--v));margin:calc(14 * var(--v)) 0 calc(9 * var(--v))}
+    .overlay.wide .chipbtn{font-size:calc(13.5 * var(--v));padding:calc(7 * var(--v)) calc(13 * var(--v))}
+    .overlay.wide .dbtn{font-size:calc(12.5 * var(--v));padding:calc(5 * var(--v)) calc(12 * var(--v))}
+    .overlay.wide .lvrow .nm{font-size:calc(19 * var(--v))}
+    .overlay.wide .lvrow .ds{font-size:calc(12.5 * var(--v))}
+    .overlay.wide .card{width:calc(210 * var(--v));padding:calc(16 * var(--v))}
+    .overlay.wide .card .n{font-size:calc(22 * var(--v))}
+    .overlay.wide .card .d{font-size:calc(12.5 * var(--v))}
+    .overlay.wide .card .k,.overlay.wide .card .lv{font-size:calc(11 * var(--v))}
+    .overlay.wide .tnode .tn{font-size:calc(15 * var(--v))}
+    .overlay.wide .tnode .td{font-size:calc(12.5 * var(--v))}
+    .overlay .btn{font-size:calc(16 * var(--v));padding:calc(10 * var(--v)) calc(28 * var(--v))}
+    .overlay .pbar .st{font-size:calc(13 * var(--v))}
+    .overlay .pbar .st b{font-size:calc(18 * var(--v))}
+  }
 </style>
 </head>
 <body>
@@ -154,9 +228,18 @@
 var IMG={};
 var IMG_TREE={};   // 写实树贴图（base64 在文件末尾注入）
 var IMG_DRAGON={}; // 神龙贴图（4 帧游动，base64 在文件末尾注入）
-/* 角色立绘原生朝向：true = 立绘本身面朝左（当前 AI 素材如此）
-   所以「向右移动」时才需要镜像 —— 若之后换了朝右的素材，把这里改成 false 即可 */
-const ART_FACES_LEFT=true;
+/* 角色立绘原生朝向：必须按「精灵套」分别记录 —— 同一角色的两套美术朝向是相反的！
+   idle 套（hero / sword / mage / body）面朝左；_atk 套（hero_atk ...）面朝右。
+   所以不能用单一全局常量，只能按当前真正在画的那套 key 查表。
+   （2026-12-08 修：v59 把默认外观换成 _atk 套后没跟着改朝向，
+     结果左右全反、纯上下走还被掰向一侧） */
+const ART_FACE_LEFT={ hero:true, sword:true, mage:true, body:true,
+                      hero_atk:false, sword_atk:false, mage_atk:false, body_atk:false };
+function artFacesLeft(key){
+  const k=String(key==null?'':key);
+  if(Object.prototype.hasOwnProperty.call(ART_FACE_LEFT,k)) return ART_FACE_LEFT[k];
+  return !/(_atk|_cast)$/.test(k);   // 未知套：_atk / _cast 按朝右，其余按朝左
+}
 const c=document.getElementById('c'), ctx=c.getContext('2d');
 const VW=c.width, VH=c.height;
 let WW=2800, WH=2800;
@@ -167,6 +250,7 @@ const MAXE=64;
 let DPRS=1;                    // 画布后备分辨率倍率：高分屏下按设备像素渲染，画面不再发虚
 let TOUCHUI=false;             // 触屏虚拟摇杆开关
 const MAXP=900;                // 粒子上限（防满屏 AOE 时无限堆积）
+const MAXSP=90;                // 命中火花上限（每帧绘制量，必须封顶）
 function qualityMode(){ return (P && P.quality) || 'auto'; }
 function fitCanvas(){
   try{
@@ -187,7 +271,7 @@ window.addEventListener('orientationchange', function(){ setTimeout(function(){ 
 /* 法宝：5 级满级，每一级解锁一个新机制，第 5 级质变（化龙/化阵…） */
 const WEAPONS={
   sword:{name:'青锋剑', max:5, tiers:[
-    {d:'飞剑一柄，自动斩向视野内最近的妖'},
+    {d:'飞剑一柄：点按左键斩出，长按蓄力（范围更大、伤害更高）'},
     {d:'双剑齐发，呈扇形斩出'},
     {d:'贯石：飞剑伤害 +45%，飞行更快'},
     {d:'回锋：命中后原地回旋，再伤周围之妖'},
@@ -303,26 +387,68 @@ const DIFFS=[
   {id:'oracle',   name:'神谕',mult:3.20,drop:3.4,exp:2.8},
 ];
 const DIFF_UNLOCK=[0,2,5,9,13];      // 最高通关关数达到该值即解锁该难度（比原 3/6/10/15 更早能试高难度）
-const TALENTS=[
-  {br:'combat',name:'⚔ 战斗',color:'#ae392d',nodes:[
-    {id:'c1',n:'锋锐',d:'所有伤害 +12%',max:5},
-    {id:'c2',n:'疾风',d:'法宝攻速 +10%',max:5, req:{id:'c1',lv:1}},
-    {id:'c3',n:'铁骨',d:'气血上限 +30',max:5, req:{id:'c1',lv:1}, br:1},
-    {id:'c4',n:'猎杀',d:'击杀回血 +1.2',max:3, req:{id:'c3',lv:2}},
-    {id:'c5',n:'会心',d:'暴击率 +4%（暴击默认 180% 伤害）',max:5, req:{id:'c1',lv:2}, br:1},
-    {id:'c6',n:'碎星',d:'暴击伤害 +25%',max:4, req:{id:'c5',lv:2}},
+/* ============ 天赋树 ============
+   三支各 12 点（3 + 2+2 + 3 + 2），总可获得上限 24 点 —— 正好点满两支，
+   第三支只能点一半。tier 决定纵向层：1 起手 / 2 分叉 / 3 汇聚 / 4 终极。
+   reqs 全部满足才解锁；any:true 表示「任一满足」即可。 */
+/* 三支 × 6 族 × 6 档 = 108 个可点节点。
+   加点不再消耗「天赋点」，而是消耗「阅历」（尚未投入的经验）。
+   阅历来源：关卡内战斗按比例折算 + 通关额外大量发放。
+   形状：每族是一条自下而上的枝（第 k 档需先点第 k-1 档），
+   同时第 k 档要求本支已投入 ≥ 3(k-1) 档，所以整支是逐层向上长出来的。 */
+const TALENT_CAP=108;
+const TAL_COST=[0,18,40,90,200,430,900];          /* 下标 = tier（1~6） */
+const TAL_LABEL={atk:'伤害',aspd:'攻速',crit:'暴击率',critMul:'暴伤',speed:'移速',
+  hp:'气血',regen:'回血',defMul:'减伤',hitHeal:'击杀回血',
+  stoneMul:'灵石',expMul:'经验',dropMul:'掉落',expNextMul:'升级经验'};
+function talValTxt(k,v){
+  if(k==='hp') return '+'+Math.round(v);
+  if(k==='regen'||k==='hitHeal') return '+'+v.toFixed(1);
+  return '+'+(v*100).toFixed(1).replace(/\.0$/,'')+'%';
+}
+/* 每族一个 per：第 k 档的值 = per × k（所以点满一族 = 6 × per） */
+const TAL_BRANCHES=[
+  {br:'atk', name:'⚔ 伤害', color:'#ae392d', lite:'#e0796a', fams:[
+    {n:'锋锐', k:'atk',     per:0.012},
+    {n:'疾风', k:'aspd',    per:0.014},
+    {n:'会心', k:'crit',    per:0.006},
+    {n:'碎星', k:'critMul', per:0.030},
+    {n:'迅捷', k:'speed',   per:0.008},
+    {n:'破军', k:'atk',     per:0.020},
   ]},
-  {br:'exp',name:'📖 经验',color:'#2f6b4f',nodes:[
-    {id:'e1',n:'感悟',d:'经验获取 +15%',max:5},
-    {id:'e2',n:'博识',d:'升级所需经验 -8%',max:3, req:{id:'e1',lv:1}},
-    {id:'e3',n:'睿智',d:'升级多一个选项',max:2, req:{id:'e1',lv:2}},
+  {br:'def', name:'🛡 防御', color:'#2f6b4f', lite:'#6fc79b', fams:[
+    {n:'铁骨', k:'hp',      per:12},
+    {n:'回春', k:'regen',   per:0.14},
+    {n:'坚壁', k:'defMul',  per:0.008},
+    {n:'猎杀', k:'hitHeal', per:0.20},
+    {n:'固元', k:'hp',      per:22},
+    {n:'不动', k:'defMul',  per:0.010},
   ]},
-  {br:'gold',name:'💰 打钱',color:'#9a7b2a',nodes:[
-    {id:'g1',n:'聚财',d:'灵石获取 +20%',max:5},
-    {id:'g2',n:'幸运',d:'掉落率 +12%',max:5, req:{id:'g1',lv:1}},
-    {id:'g3',n:'远见',d:'初始法宝等级 +1',max:3, req:{id:'g1',lv:2}},
+  {br:'gold', name:'💰 财智', color:'#9a7b2a', lite:'#e0bb63', fams:[
+    {n:'聚财', k:'stoneMul',   per:0.025},
+    {n:'感悟', k:'expMul',     per:0.015},
+    {n:'幸运', k:'dropMul',    per:0.020},
+    {n:'博识', k:'expNextMul', per:0.010},
+    {n:'丰饶', k:'stoneMul',   per:0.038},
+    {n:'洞天', k:'expMul',     per:0.024},
   ]},
 ];
+const TALENTS=TAL_BRANCHES.map(function(b){
+  const nodes=[];
+  b.fams.forEach(function(f,fi){
+    for(let t=1;t<=6;t++){
+      const v=+(f.per*t).toFixed(4);
+      nodes.push({
+        id:b.br+'_'+fi+'_'+t, n:f.n, k:f.k, v:v, max:1, tier:t, fam:fi,
+        dt:TAL_LABEL[f.k]+' '+talValTxt(f.k,v),
+        cost:TAL_COST[t],
+        reqs:(t>1?[{id:b.br+'_'+fi+'_'+(t-1),lv:1}]:[]),
+        need:3*(t-1)                     /* 本支已点门槛 */
+      });
+    }
+  });
+  return {br:b.br, name:b.name, color:b.color, lite:b.lite, fams:b.fams.map(function(f){return f.n;}), nodes:nodes};
+});
 const GEAR=[
   {id:'iron_sword',  n:'粗铁剑',  slot:'weapon',rare:0,d:'伤害 +10%',                st:{atk:0.10},           price:120},
   {id:'jade_sword',  n:'青玉剑',  slot:'weapon',rare:1,d:'伤害 +24% · 攻速 +12%',     st:{atk:0.24,aspd:0.12}},
@@ -436,11 +562,11 @@ const LVAFFIX=[
 const MAXENH=10;
 
 const PKEY='hc_profile_v1', PBAK='hc_profile_v1__bak', PBAK2='hc_profile_v1__bak2', PCAK='hc_save_v1';
-const SAVE_VER=1;
+const SAVE_VER=3;
 function freshStats(){ return {kills:0,boss:0,elite:0,runs:0,winRuns:0,stone:0,playtime:0,maxWeapon:0,noHit:0,sets:0,res:0,tri:0,ults:0,crit:0,maxCombo:0}; }
 let P=null, saveSrc='新档';
 let panelReturn=null;          // 面板从哪里打开（'pause' 时返回暂停菜单）
-function freshProfile(){ return {v:SAVE_VER,name:'无名散修',level:1,exp:0,expNext:60,tp:0,stone:150,cleared:{},talents:{},owned:{gear:[],items:[]},equipped:{},bag:{},char:'hero',gearlv:{},daily:{},season:'auto',run:null,runs:{},codex:{},ach:{},teach:{},muted:false,bestEndless:0,quality:'auto',vol:1,bgm:true,shakeScale:1,hitStopOn:true,binds:null,garoll:{},endlessBoard:[],stats:freshStats()}; }
+function freshProfile(){ return {v:SAVE_VER,name:'无名散修',level:1,exp:0,expNext:60,tp:0,xp:0,xpSpent:0,stone:150,cleared:{},talents:{},owned:{gear:[],items:[]},equipped:{},bag:{},char:'hero',gearlv:{},daily:{},season:'auto',run:null,runs:{},codex:{},ach:{},teach:{},muted:false,bestEndless:0,quality:'auto',vol:1,bgm:true,shakeScale:1,hitStopOn:true,binds:null,garoll:{},endlessBoard:[],stats:freshStats()}; }
 /* cookie 按“域名”共享（不含端口）→ 预览地址换端口时仍能兜住存档 */
 function cookieSet(k,v,days){ try{ document.cookie=k+'='+v+';path=/;max-age='+((days||365)*86400)+';SameSite=Lax'; }catch(e){} }
 function cookieGet(k){ try{ const m=document.cookie.match(new RegExp('(?:^|; )'+k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'=([^;]*)')); return m?m[1]:null; }catch(e){ return null; } }
@@ -461,6 +587,7 @@ function normalizeProfile(){
   migrateProgress();
   P.name=P.name||'无名散修'; P.level=P.level||1; P.exp=P.exp||0; P.expNext=P.expNext||60;
   P.tp=P.tp||0; P.stone=P.stone||0;
+  P.xp=P.xp||0; P.xpSpent=P.xpSpent||0;
   P.quality=(P.quality==='low'||P.quality==='high')?P.quality:'auto';
   if(typeof P.vol!=='number') P.vol=1;
   P.bgm=P.bgm!==false;
@@ -471,6 +598,26 @@ function normalizeProfile(){
   P.garoll=(P.garoll&&typeof P.garoll==='object')?P.garoll:{};
   P.endlessBoard=Array.isArray(P.endlessBoard)?P.endlessBoard:[];
   for(const _gid of P.owned.gear){ if(!P.garoll[_gid]) rollGear(_gid); }
+  /* v2 天赋树重构：旧树 15 个节点（c1~c6 / e1~e3 / g1~g3）与新树 id 有复用，
+     但含义和上限全变了，无法一一映射 —— 旧点一律折算成天赋点全额退还，玩家自己重排。
+     绝不静默吞掉成长（这是本作铁律）。 */
+  if((P.v||1) < 2){
+    let _rf=0;
+    for(const _k in P.talents) _rf+=(P.talents[_k]||0);
+    if(_rf>0){ P.talents={}; P.tp=(P.tp||0)+_rf; }
+    else P.talents={};
+  }
+  /* v3 经验树：节点从 15 个变成 108 个，id 全部重排，无法映射。
+     旧已点天赋 + 剩余天赋点 + 旧等级经验 全部折成「阅历」退还，
+     玩家自己重点。绝不静默吞成长。 */
+  if((P.v||1) < 3){
+    let _old=0;
+    for(const _k in P.talents) _old+=(P.talents[_k]||0);
+    const _xp=Math.round(xpNeedTo(P.level||1) + (P.exp||0) + (_old+(P.tp||0))*140);
+    P.talents={}; P.tp=0; P.xp=Math.max(P.xp||0,_xp); P.xpSpent=0;
+    P.level=levelForXp(P.xp); P.exp=Math.round(P.xp-xpNeedTo(P.level)); P.expNext=xpForNext(P.level);
+  }
+  syncLevel();          /* 境界 / 级内经验 / 升级所需一律由 P.xp 推导，避免存档被外部改动后不一致 */
   P.v=SAVE_VER;
   return P;
 }
@@ -528,9 +675,18 @@ function saveProfile(){
   }catch(e){}
 }
 function saveStateText(){
-  return '存档 · '+saveSrc+' · v'+SAVE_VER+' · 等级 '+P.level+' · 天赋点 '+P.tp+' · 灵石 '+P.stone;
+  return '存档 · '+saveSrc+' · v'+SAVE_VER+' · 境界 '+P.level+' · 阅历 '+xpAvail()+' · 灵石 '+P.stone;
 }
 function tLv(id){ if(TEST_T && TEST_T[id]!=null) return TEST_T[id]; return P.talents[id]||0; }
+/* ---- 阅历（经验）与境界 ----
+   P.xp = 累计总经验（只增）；P.xpSpent = 天赋已投入。
+   可用阅历 = 两者之差。花掉阅历不会掉境界（境界按总经验算）。 */
+function xpForNext(lv){ return Math.round(60*Math.pow(1.28,lv-1)); }
+function xpNeedTo(lv){ let n=0; for(let i=1;i<lv;i++) n+=xpForNext(i); return n; }
+function levelForXp(xp){ let lv=1,n=0; while(lv<999){ const nx=n+xpForNext(lv); if(xp<nx) break; n=nx; lv++; } return lv; }
+function xpAvail(){ return Math.max(0, Math.round((P.xp||0)-(P.xpSpent||0))); }
+function syncLevel(){ P.xp=Math.max(0,Math.round(P.xp||0)); P.level=levelForXp(P.xp);
+  P.exp=Math.round(P.xp-xpNeedTo(P.level)); P.expNext=xpForNext(P.level); }
 function gearById(id){ return GEAR.find(g=>g.id===id); }
 function gearLv(id){ return P.gearlv[id]||0; }
 function gearStat(id){ const g=gearById(id); if(!g) return {}; const k=1+gearLv(id)*0.12, o={};
@@ -618,12 +774,20 @@ function migrateProgress(){
   P.__m2=1;
   return n;
 }
+/* 玩家承伤倍率：天赋「坚壁 / 不动」唯一收口。
+   全作所有对玩家的伤害都必须乘它 —— 别在扣血点自己写倍率。 */
+function DEFM(){ return (G&&G.mb&&G.mb.defMul)||1; }
 function metaBonus(){
-  const b={atk:0,aspd:0,hp:0,speed:0,regen:0,hitHeal:0,crit:0,critMul:1.8,expMul:1,stoneMul:1,dropMul:1,startLv:0,expNextMul:1,choices:3};
-  b.atk+=tLv('c1')*0.12; b.aspd+=tLv('c2')*0.10; b.hp+=tLv('c3')*30; b.hitHeal+=tLv('c4')*1.2;
-  b.crit+=tLv('c5')*0.04; b.critMul+=tLv('c6')*0.25;
-  b.expMul+=tLv('e1')*0.15; b.expNextMul-=tLv('e2')*0.08; b.choices+=tLv('e3');
-  b.stoneMul+=tLv('g1')*0.20; b.dropMul+=tLv('g2')*0.12; b.startLv+=tLv('g3');
+  const b={atk:0,aspd:0,hp:0,speed:0,regen:0,hitHeal:0,crit:0,critMul:1.8,expMul:1,stoneMul:1,dropMul:1,startLv:0,expNextMul:1,choices:3,defMul:1};
+  /* 天赋（3 支 × 6 族 × 6 档 = 108 节点）：按「效果键」汇总，同键多族自动叠加。
+     读 tLv（而非 tOwn）是为了让试炼的「天赋全满」生效。 */
+  for(const _br of TALENTS) for(const _nd of _br.nodes){
+    const _lv=tLv(_nd.id); if(!_lv) continue;
+    const _v=_nd.v*_lv;
+    if(_nd.k==='defMul') b.defMul*=(1-_v);
+    else if(_nd.k==='expNextMul') b.expNextMul-=_v;
+    else b[_nd.k]=(b[_nd.k]||0)+_v;
+  }
   for(const s in P.equipped){ const st=gearStat(P.equipped[s]); for(const k in st) b[k]=(b[k]||0)+st[k]; }
   b.elmMul={fire:1,frost:1,thunder:1,rx:1}; b.sets=[];
   const _sc=setCount();
@@ -664,14 +828,18 @@ function newState(scene, df, mods){
     exp:0,expNext:8,kills:0,bossKills:0,shake:0,banner:null,
     char:ch.id, lv:LEVELS[0], df:df, mb:mb,
     player:{x:0,y:0,r:15,hp:maxhp,maxhp:maxhp,speed:ch.speed*(1+(mb.speed||0)),iframe:0,face:-Math.PI/2,
-      moving:false,flip:false,ph:0,lift:0,atkT:0,atkMax:0.26,atkA:0,atkKind:'sword',ghostCd:0,
-      tauntT:0,tauntMax:0.8,turn:1,hurtT:0,hurtMax:0.24,hurtA:0,charging:false,chargeT:0,chargeDur:0.78,
-      mvx:0,mvy:0, crit:(0.06+(mb.crit||0)), critMul:(mb.critMul||1.8)},
+      faceInterp:-Math.PI/2, spike:0, spikeDir:0, lastFace:-Math.PI/2, lastMoving:false,
+      moving:false,flip:false,flipT:0,ph:0,lift:0,atkT:0,atkMax:0.26,atkA:0,atkKind:'sword',ghostCd:0,
+      tauntT:0,tauntMax:0.8,turn:1,turnT:0,hurtT:0,hurtMax:0.24,hurtA:0,charging:false,chargeT:0,chargeDur:0.78,
+      mvx:0,mvy:0, dashT:0, dashFx:0, wph:0, walkT:0,
+      crit:(0.06+(mb.crit||0)), critMul:(mb.critMul||1.8)},
     atkMul:(ch.atk||1)*(1+mb.atk), aspdMul:(ch.aspd||1)*(1+mb.aspd)*mods.aspd,
     regen:(ch.regen||0)+mb.regen, hitHeal:mb.hitHeal,
     weapons:{}, bolts:[],
     wcd:{sword:0,wave:0,fire:0,thunder:0,frost:0,orbit:0}, orbitAngle:0,
-    enemies:[], bullets:[], waves:[], orbs:[], parts:[], texts:[], slashes:[], ghosts:[], ebullets:[], lavas:[],
+    req:{sword:0,wave:0,fire:0,thunder:0,frost:0,orbit:0}, cdShow:null, aimS:null,
+    hold:false, firePull:0, charge:0, aim:null, aimOn:false, pend:null,
+    enemies:[], bullets:[], waves:[], orbs:[], parts:[], sparks:[], texts:[], slashes:[], ghosts:[], ebullets:[], lavas:[],
     terrain:[], plateaus:[], solids:[], critters:[],
     spawnCd:0, difficulty:0,
     energy:0, hitStop:0, flash:0, hurt:0,
@@ -765,7 +933,7 @@ function enterHub(){
   document.querySelectorAll('.overlay').forEach(function(o){o.classList.remove('on');});
   bgmSet('hub');
   teachOnce('hub',
-    '<div style="font-size:14px;line-height:2.1;color:var(--ink2)">'+
+    '<div class="teach-body">'+
     '这里是你的玄关。<b>WASD</b> 走动，走近石碑、柜台、书架之类的东西，按 <span class="key">E</span> 交互。<br>'+
     '正中那道 <b style="color:#c9a24a">挑战路口</b> 是出关口，共 <b>15 关 / 5 档难度</b>。<br>'+
     '<b>战绩碑</b> 记你的战绩、图鉴与成就；<b>存档书架</b> 可以备份导出。<br>'+
@@ -835,11 +1003,13 @@ function enterLevel(levelId, diffId, dailyCfg){
   const afTxt=G.affix? (' · '+G.affix.n+'（'+G.affix.d+'）') : '';
   bgmSlot=0; bgmSet(lv.boss?'boss':'level');
   if(!G.test) teachOnce('level',
-    '<div style="font-size:14px;line-height:2.1;color:var(--ink2)">'+
+    '<div class="teach-body">'+
     '进关之后，地图上散布着几处 <b style="color:#b8402f">妖巢</b>。清光之后，<b>北方</b>会亮起通往下一关的路口。<br>'+
-    '你身上已有第一门法宝，它会自己找<b>屏内可见</b>的妖动手——屏外的它不管。<br>'+
+    '法宝不再自己动手：<b>按住鼠标左键</b>才出招，屏外的妖打不着。<br>'+
+    '青锋剑<b style="color:#c9a24a">长按左键蓄力</b>，松手斩出一道巨大剑气——范围更大、伤害更高。<br>'+
+    '各路法宝<b>都可以按住不放</b>：冷却一到就自动接上，比连点更快。<br>'+
     '升级时三选一：新法宝 / 升法宝 / 加属性。<b style="color:var(--gold)">法宝共五级，满级质变</b>。<br>'+
-    '<span class="key">空格</span> 冲刺（无敌 0.4 秒）· <span class="key">Q</span> 蓄力绝招 · <span class="key">1/2/3</span> 道具 · <span class="key">Esc</span> 暂停</div>', true);
+    '<b>左键</b> 出招（青锋剑长按蓄力）· <span class="key">空格</span> 冲刺（无敌 0.4 秒）· <span class="key">Q</span> 蓄力绝招 · <span class="key">1/2/3</span> 道具 · <span class="key">Esc</span> 暂停</div>', true);
   if(G.sfx && !G.test) setTimeout(function(){ if(G&&G.scene==='level') toast('天象 · '+G.season.n+'：'+G.sfx.d); }, 1400);
   if(G.test){
     setTimeout(function(){ if(G && G.test) toast('木桩不倒，尽管出招　·　F2 调等级　·　F3 清零统计'); }, 300);
@@ -1429,8 +1599,8 @@ function teachOnce(key,html,pause){
 }
 function showTeach(html,pause){
   const el=document.getElementById('teachScreen'); if(!el) return;
-  el.innerHTML='<div class="mbrand" style="font-size:26px">初 入 荒 潮</div>'+html+
-    '<div style="text-align:center;margin-top:24px"><button class="btn" onclick="closeTeach()">明白了</button></div>';
+  el.innerHTML='<div class="mbrand teach-ttl">初 入 荒 潮</div>'+html+
+    '<div class="start-cta"><button class="btn" onclick="closeTeach()">明白了</button></div>';
   el.classList.add('on');
   if(pause && G) G.paused=true;
 }
@@ -1485,7 +1655,16 @@ addEventListener('keydown',e=>{
   if(e.target && (e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'||e.target.tagName==='SELECT')) return;
   if(e.key==='F2' && G && G.test){ openTestPanel('pause'); e.preventDefault(); return; }
   if(e.key==='F3' && G && G.test){ resetDummyStats(); e.preventDefault(); return; }
-  if(e.key==='Escape'){ togglePause(); e.preventDefault(); return; }
+  if(e.key==='Tab' && G && G.scene==='hub' && !G.over){
+    const _pe=document.getElementById('panelScreen');
+    if(_pe && _pe.classList.contains('on')) panelBack(); else openPanel('hub');
+    e.preventDefault(); return;
+  }
+  if(e.key==='Escape'){
+    const _pe2=document.getElementById('panelScreen');
+    if(_pe2 && _pe2.classList.contains('on') && G && G.scene==='hub'){ panelBack(); e.preventDefault(); return; }
+    togglePause(); e.preventDefault(); return;
+  }
   if(e.key==='Enter'){ tryInteract(); e.preventDefault(); return; }
   if(e.key==='m'||e.key==='M'){ toggleMute(); e.preventDefault(); return; }
   if(e.key==='1'){ useItem(0); return; }
@@ -1500,6 +1679,53 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{
   const a=keyAction(e);
   if(a&&(a==='up'||a==='down'||a==='left'||a==='right')&&G) G.keys[a]=false;
+});
+
+/* ============ 鼠标：左键出招 / 长按蓄力（HC_MANUAL_ATK_V1） ============ */
+/* 屏幕 → 世界：render() 里有 translate(-cam.x,-cam.y)，所以必须把相机偏移加回去。
+   HC_AIM_CAM_V1：原先只换算到视口坐标就当世界坐标用，瞄准点恒在地图左上角附近，
+   表现就是「鼠标点哪都只往上（左）打」，准星也不在鼠标处。 */
+function ptrWorld(ev){
+  try{
+    const r=c.getBoundingClientRect();
+    if(!r.width || !r.height) return null;
+    const vx=(ev.clientX-r.left)/r.width*VW, vy=(ev.clientY-r.top)/r.height*VH;
+    if(G) G.aimS={x:vx, y:vy};                       /* 指针的视口坐标，随相机变化重新投影 */
+    const cx=(G&&G.cam)?G.cam.x:0, cy=(G&&G.cam)?G.cam.y:0;
+    return {x:vx+cx, y:vy+cy};
+  }catch(e){ return null; }
+}
+/* 相机每帧都在动，只存世界坐标的话：鼠标不动、人一走准星就会从指针处漂走。
+   所以存视口坐标，按当前相机投回世界。 */
+function syncAim(){
+  if(!G || !G.aimS || !G.cam) return;
+  G.aim={x:G.aimS.x+G.cam.x, y:G.aimS.y+G.cam.y};
+}
+function atkDown(ev){
+  if(!G || G.scene!=='level' || G.paused || G.over) return;
+  if(typeof ev.button==='number' && ev.button!==0) return;
+  audioReady();
+  const w=ptrWorld(ev); if(w){ G.aim=w; G.aimOn=true; }
+  G.hold=true; G.charge=0; G.firePull=0.08;
+  queueShots();
+  if(ev.preventDefault) ev.preventDefault();
+}
+function atkUp(ev){
+  if(!G) return;
+  if(ev && typeof ev.button==='number' && ev.button!==0) return;
+  const was=G.hold; G.hold=false;
+  if(was) swordRelease();
+}
+c.addEventListener('pointerdown', atkDown);
+addEventListener('pointerup', atkUp);
+addEventListener('pointercancel', atkUp);
+addEventListener('blur', function(){ if(G) G.hold=false; });
+c.addEventListener('pointermove', function(ev){
+  if(!G) return;
+  const w=ptrWorld(ev); if(!w) return;
+  G.aim=w; G.aimOn=true;
+  /* 指针已松开但事件丢了：兜底解除按住态并出招 */
+  if(G.hold && typeof ev.buttons==='number' && (ev.buttons & 1)===0){ G.hold=false; swordRelease(); }
 });
 
 /* ============ 触屏操作 ============ */
@@ -2152,6 +2378,21 @@ function burst(x,y,color,n){
   G.parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:1,color,size:rnd(1.5,3.5)}); } }
 function floatText(x,y,t,color,opt){ G.texts.push({x,y,t,color:color||'#fff',life:1,vy:-34,
   size:(opt&&opt.size)||15, oc:(opt&&opt.oc)||null}); }
+/* ---- 命中火花 ----
+   原来的打击反馈只有圆形粒子。圆表达的是「扩散」，不是「撞击」。
+   撞击要的是方向感与瞬时性，所以这里补三层：快速撑开的冲击环（离心）+ 沿法线射出的锐刺（有方向）+ 一点过曝白芯（瞬时）。
+   生命周期 0.16~0.3s，比粒子短得多——短才「脆」。 */
+function hitSpark(x,y,color,power){
+  if(!G) return;
+  if(!G.sparks) G.sparks=[];
+  if(G.sparks.length>MAXSP) G.sparks.shift();
+  const pw=Math.max(0.55,Math.min(2.2,power||1));
+  /* 长芒短芒交替才像「星爆」。等长的射线会读成一个叉号或一朵雪花。 */
+  const nr=3+((Math.random()*3)|0), rays=[];
+  for(let i=0;i<nr*2;i++) rays.push(i%2===0 ? rnd(0.85,1.40) : rnd(0.34,0.62));
+  G.sparks.push({x:x,y:y,t:0,life:0.16+Math.min(0.16,pw*0.08),
+    color:color||'#ffd9a0', pw:pw, rot:rnd(0,6.283), rays:rays});
+}
 function setBanner(text,sub,ms){ G.banner={text,sub,t:ms||2.6}; }
 
 /* 初始状态由开始界面 → enterHub() 创建 */
@@ -2425,9 +2666,13 @@ function drawTerrainEl(e){
   } else if(e.t==='pillar'){
     const ph=e.sd||e.x*0.013;
     softShadow(x+15*s, y+16*s, 42*s, 14*s, 0.55);
+    /* 双层柱础（下大上小，读作台基） */
+    ctx.fillStyle='#242c35'; ctx.beginPath();
+    ctx.moveTo(x-20*s,y+16*s); ctx.lineTo(x-17*s,y+9*s); ctx.lineTo(x+17*s,y+9*s); ctx.lineTo(x+20*s,y+16*s); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(214,226,240,.18)'; ctx.lineWidth=1.1; ctx.stroke();
     ctx.fillStyle='#2b333c'; ctx.beginPath();
-    ctx.moveTo(x-22*s,y+14*s); ctx.lineTo(x-18*s,y-2*s); ctx.lineTo(x+18*s,y-2*s); ctx.lineTo(x+22*s,y+14*s); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle='rgba(214,226,240,.24)'; ctx.lineWidth=1.4; ctx.stroke();
+    ctx.moveTo(x-18*s,y+10*s); ctx.lineTo(x-16*s,y-2*s); ctx.lineTo(x+16*s,y-2*s); ctx.lineTo(x+18*s,y+10*s); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(214,226,240,.26)'; ctx.lineWidth=1.4; ctx.stroke();
     const pg2=ctx.createLinearGradient(x-15*s,0,x+15*s,0);
     pg2.addColorStop(0,'#1a2128'); pg2.addColorStop(0.42,'#2f3944'); pg2.addColorStop(1,'#151b22');
     ctx.fillStyle=pg2;
@@ -2436,10 +2681,16 @@ function drawTerrainEl(e){
     ctx.strokeStyle='rgba(214,226,240,.115)'; ctx.lineWidth=1.2;
     for(let i=1;i<4;i++){ const yy=y-2*s-(72*s)*(i/4), w2=15*s-(3*s)*(i/4);
       ctx.beginPath(); ctx.moveTo(x-w2,yy); ctx.lineTo(x+w2,yy); ctx.stroke(); }
-    /* 竖向凹槽 */
-    ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.lineWidth=1.4;
-    for(let g=-1;g<=1;g++){ const gx=x+g*7*s;
-      ctx.beginPath(); ctx.moveTo(gx,y-4*s); ctx.lineTo(gx,y-74*s); ctx.stroke(); }
+    /* 木纹（竖向细丝）+ 两道箍环（暗，只作分段暗示） */
+    ctx.strokeStyle='rgba(0,0,0,.26)'; ctx.lineWidth=0.9;
+    for(let i=0;i<6;i++){
+      const gr=((i*0.37+ph*0.031)%1-0.5)*24*s;
+      ctx.beginPath(); ctx.moveTo(x+gr,y-4*s);
+      ctx.quadraticCurveTo(x+gr+1.8*s,y-38*s,x+gr*0.86,y-72*s); ctx.stroke();
+    }
+    ctx.strokeStyle='rgba(214,226,240,.065)'; ctx.lineWidth=1.1;
+    for(let i=1;i<3;i++){ const yy=y-4*s-(70*s)*(i/3), w2=15*s-(2.4*s)*(i/3);
+      ctx.beginPath(); ctx.moveTo(x-w2,yy); ctx.lineTo(x+w2,yy); ctx.stroke(); }
     /* 柱头（斗拱 + 雕线） */
     ctx.fillStyle='#333d47'; ctx.fillRect(x-18*s,y-86*s,36*s,14*s);
     ctx.strokeStyle='rgba(214,226,240,.30)'; ctx.lineWidth=1.5; ctx.strokeRect(x-18*s,y-86*s,36*s,14*s);
@@ -2610,13 +2861,98 @@ function drawBladeBolt(b){
   ctx.restore();
 }
 /* ============ 绘制角色（优先用 AI 立绘，失败则程序化） ============ */
+/* ============ 角色「上墨」：暗描边 + 顶部方向光 ============
+   素材是淡彩 AI 立绘：边缘发虚、明度又和地面植被几乎一致，画到深底上就成了一层半透明贴纸。
+   这里在首次用到时把每帧烘焙成「墨线描边 + 上明下暗」的新帧，之后所有绘制直接吃烘焙版：
+     · 描边 —— 取 alpha 剪影，8 方向膨胀 ~2.6px 填墨色，再把原图盖回去，轮廓立刻立住
+     · 顶光 —— source-atop 叠一条自上而下的明暗渐变，给平涂一点体积
+   结果按 Image 对象缓存（WeakMap），贴图没加载完就返回 null，调用方照旧跳过本帧。 */
+const _skinCacheL=new WeakMap();
+/* 为什么不做「世界光固定」：烘焙好的方向光没法靠再镜像一次来适配角色翻转——
+   镜像会同时翻掉朝向和光，两者绑死，只翻一个做不到。
+   实测「R noflip」和「L flip」画面几乎一致，说明镜像版纯属多余且会把朝向翻反。
+   要做真正的世界光固定，得把光照层和角色层拆开分别绘制，成本和风险都远超收益。
+   所以这里跟绝大多数 2D 游戏一样：光跟着角色走，转身时受光侧一起转。 */
+function skinFrame(im){
+  if(!im) return null;
+  const hit=_skinCacheL.get(im); if(hit) return hit;
+  if(!im.complete||!im.naturalWidth) return null;
+  const cv=_bakeSkin(im);
+  _skinCacheL.set(im, cv);
+  return cv;
+}
+function _bakeSkin(im){
+  const W=im.naturalWidth, H=im.naturalHeight;
+  let cv=null;
+  try{
+    const sil=document.createElement('canvas'); sil.width=W; sil.height=H;
+    const sg=sil.getContext('2d'); sg.drawImage(im,0,0);
+    /* 墨线：8 方向膨胀剪影。半径按 128px 图给 1.7px，显示时约 1.1px——
+       再粗就会把脸、手指这类窄结构糊掉，人物反而变成一团黑影。 */
+    const ol=document.createElement('canvas'); ol.width=W; ol.height=H;
+    const og=ol.getContext('2d');
+    const R=Math.max(1.2, W*0.0135);
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      og.drawImage(sil, Math.cos(a)*R, Math.sin(a)*R);
+    }
+    og.globalCompositeOperation='source-in';
+    og.fillStyle='#0a0c10'; og.fillRect(0,0,W,H);        // 墨色，与底色 #0b0d11 同族，不显脏
+    cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+    const g=cv.getContext('2d');
+    /* 第一层：柔和投影。硬描边负责「勾形」，软投影负责「离背景」——
+       只靠硬描边时人物会像贴在纸上的一块黑边贴纸，垫一层暗影才有前后关系。 */
+    g.shadowColor='rgba(3,5,8,0.72)'; g.shadowBlur=W*0.045; g.shadowOffsetY=W*0.016;
+    g.drawImage(im,0,0);
+    g.shadowColor='transparent'; g.shadowBlur=0; g.shadowOffsetY=0;
+    g.drawImage(ol,0,0);
+    g.drawImage(im,0,0);
+    /* ===== 方向光（替代原来的垂直顶光）=====
+       素材是无光照的平涂，光得自己造。三步全部一次性烘焙，运行期零成本：
+         ① 斜向明暗 —— 左上到右下的线性渐变，给整体一个光源方向
+         ② 受光边   —— 剪影减去「向右下偏移 D」的剪影 = 左上侧窄带，染暖白
+         ③ 背光边   —— 剪影减去「向左上偏移 D」的剪影 = 右下侧窄带，压冷暗
+       ②③ 是让形体「转过去」的关键。只做①的话人物还是平的，只是斜着平。 */
+    g.globalCompositeOperation='source-atop';
+    /* ① 全局方向：只给极轻的提示，不重打光。
+       素材本身已画了明暗，再压一层全局渐变就是「双重明暗」，整张图会发闷变脏。 */
+    const lg=g.createLinearGradient(W*0.06,0, W*0.74,H);
+    lg.addColorStop(0,   'rgba(255,246,222,0.09)');
+    lg.addColorStop(0.55,'rgba(255,246,222,0.00)');
+    lg.addColorStop(1,   'rgba(4,6,11,0.10)');
+    g.fillStyle=lg; g.fillRect(0,0,W,H);
+    /* ②③ 受光边 / 背光边：各做两层不同宽度，叠出「从轮廓向内衰减」的受光带。
+       单层太窄读起来像描边，两层才有曲面转过去的感觉。
+       用原始剪影 sil 而不是膨胀剪影，窄带落在轮廓内侧，不会污染墨线。 */
+    const edge=document.createElement('canvas'); edge.width=W; edge.height=H;
+    const ec=edge.getContext('2d');
+    const _band=function(off, col){
+      ec.globalCompositeOperation='source-over';
+      ec.clearRect(0,0,W,H);
+      ec.drawImage(sil,0,0);
+      ec.globalCompositeOperation='destination-out';
+      ec.drawImage(sil, off, off);
+      ec.globalCompositeOperation='source-in';
+      ec.fillStyle=col;
+      ec.fillRect(0,0,W,H);
+      g.drawImage(edge,0,0);
+    };
+    const D1=Math.max(2,W*0.036), D2=Math.max(4,W*0.095);
+    _band( D2, 'rgba(255,248,228,0.16)');
+    _band( D1, 'rgba(255,248,228,0.34)');
+    _band(-D2, 'rgba(6,9,16,0.14)');
+    _band(-D1, 'rgba(6,9,16,0.30)');
+    g.globalCompositeOperation='source-over';
+  }catch(err){ cv=null; }
+  return cv||im;
+}
 function drawSprite(key,x,y,size,flip,ph,moving,lift,rot,sx,sy,bobMul){
   const arr=IMG[key];
   if(!arr||!arr.length) return false;
   ph=ph||0;
   const n=arr.length;
-  const im=arr[((Math.floor(ph)%n)+n)%n];
-  if(!im||!im.complete||!im.naturalWidth) return false;
+  const im=skinFrame(arr[((Math.floor(ph)%n)+n)%n]);
+  if(!im) return false;
   const _bm=(bobMul==null?1:bobMul);
   const bob = (moving ? -Math.abs(Math.sin(ph*0.5))*size*0.03 : Math.sin(G.t*1.8)*size*0.012)*_bm;
   ctx.save();
@@ -2643,16 +2979,19 @@ const BAND_CUT={
   mage :[0.460,0.700],   // 法修帽子高，分界上移
   body :[0.400,0.700]    // 体修头小肩宽，分界下移，避免把胸肌切进头带
 };
-function drawPlayerLayered(p,pose,psx,psy,flip){
-  const arr=IMG[pose.key];
+function _layeredOne(p,pose,key,ph,flip,psx,psy){
+  const arr=IMG[key];
   if(!arr||!arr.length) return false;
   const n=arr.length;
-  const im=arr[((Math.floor(pose.ph)%n)+n)%n];
-  if(!im||!im.complete||!im.naturalWidth) return false;
-  const S=84, half=S/2, H=im.naturalHeight, W=im.naturalWidth;
+  const im=skinFrame(arr[((Math.floor(ph)%n)+n)%n]);
+  if(!im) return false;
+  /* 单套绘制：三个带都取自同一张图，分带边界图案天然连续，位移再大也不露缝。
+     （曾试过混搭两套：腰部会露一条横向硬切线；也试过整套换套：会「变人物」+ 镜像反掉。） */
+  const S=84, half=S/2, H=im.height, W=im.width;
   const cut=BAND_CUT[G.char]||BAND_CUT.hero;
   const yHead=cut[0], yLeg=cut[1], OV=0.075;
 
+  /* 走路权重：walkT 带起步 9/s、停步 12/s 的缓动，本身就是 0→1 的过渡，不必再包一层。 */
   const wt=(pose.moving?(p.walkT||0):0);
   const idle=(pose.idleW==null?0:pose.idleW);
   const wph=p.wph||0;
@@ -2660,56 +2999,108 @@ function drawPlayerLayered(p,pose,psx,psy,flip){
   const lift=Math.abs(sn), land=Math.pow(Math.max(0,-sn),1.5);
   const br=Math.sin(G.t*1.9);
   const fs=flip?-1:1;
+  const _dash = (p.dashT>0.01) ? Math.min(1, p.dashT/0.28) : 0;
+  const _dBoost = 1 + _dash*0.30;                   // 冲刺腿摆 +30%（原来 +90% 太夸张）
+  const _turnT = pose.turnT||0;                     // 转身横向压扁的缓动权重
 
-  let legDx=0,legDy=0,legSy=1, torDx=0,torDy=0,torRot=0,torSy=1, hdDx=0,hdDy=0,hdRot=0;
+  let legDx=0,legDy=0,legSy=1,legRot=0, torDx=0,torDy=0,torRot=0,torSy=1, hdDx=0,hdDy=0,hdRot=0;
   if(wt>0.01){
-    legDx =  sn*3.4*wt*fs;                    // 腿带接缝在腰部（袍摆），横移最安全
-    legDy =  lift*3.2*wt;                     // 反向补偿：脚别跟着整身上天
-    legSy =  1 - land*0.055*wt;
-    torDx = -sn*0.7*wt*fs;                    // 躯干以「转」为主、「移」为辅
-    torDy = -lift*0.9*wt;
-    torRot=  sn*0.030*wt*fs;
-    torSy =  1 + (lift*0.018 - land*0.040)*wt;
-    hdDx  = -lag*0.9*wt*fs;                   // 头绕颈点旋转，平移只留一点点，避免脱臼感
-    hdDy  = -lift*0.5*wt;
-    hdRot =  lag*0.055*wt*fs;
+    /* 帧是静止的（_atk 套第 0 帧是举剑架势，4 帧是挥剑序列不能当走路用），
+       所以「在走路」这件事**全靠这一层程序化动画**表达。三条同时成立才读得出迈步：
+         ① 腿带绕髋前后摆（±15°）；
+         ② 躯干反向扭（腿出左、肩往右）—— 这是「走路」和「腿抽筋」的分界；
+         ③ 头比躯干再滞后半拍（lag），形成鞭梢感。
+       摆动量比「帧本身有迈步」时大得多，因为这里没有帧动画兜底。 */
+    const stepOx = Math.cos(wph)*3.2*wt;
+    const legH   = Math.max(12,(1-yLeg)*S);
+    const alpha  = clamp(stepOx/legH, -0.20, 0.20);
+    const beta   = sn*0.125*wt*_dBoost;
+    legRot =  clamp(alpha+beta, -0.26, 0.26)*fs;
+    legDx  =  0;
+    /* 腿带整体只做极小上下（脚不能离地），抬脚感由旋转 + 落地压扁表达 */
+    legDy  =  lift*0.9*wt*_dBoost;
+    legSy  =  1 - land*0.026*wt;
+    /* 躯干：sn 有正负 → 每步真正上下各一次（原来 -lift*0.9 恒为负，等于一直被往上顶） */
+    torDx = -sn*2.9*wt*fs;
+    torDy = -sn*1.7*wt;
+    torRot= -sn*0.055*wt*fs;
+    torSy =  1 + (lift*0.030 - land*0.052)*wt;
+    hdDx  = -lag*1.7*wt*fs;
+    hdDy  = -lag*0.85*wt;                     // 头跟着躯干滞后摆，幅度小于躯干
+    hdRot =  lag*0.068*wt*fs;
+
+    /* ▶ 冲刺：头反相（往前冲时头稍微往后甩，形成加速度感） */
+    if(_dash>0.15){
+      hdRot += fs * 0.028 * _dash;
+      hdDy  -= 0.7 * _dash;
+    }
   }
   if(idle>0.01){
     torSy += br*0.012*idle;
     hdDy  += -br*0.8*idle;
     hdRot +=  br*0.007*idle;
   }
-  hdRot -= pose.rot*0.55;                     // 整体前倾时头保持相对竖直
+  hdRot -= pose.rot*0.55;
   torRot-= pose.rot*0.18;
 
-  function band(y0,y1,dx,dy,rot,sys){
+  /* ▶ 转身横向压扁叠加（和 drawPlayer 里的 psx/psy 解耦） */
+  const _turnSx = 1 - _turnT*0.08;     // 转身压扁 18% → 8%：只是「有点体积」，不是被门夹了
+  const _turnSy = 1 + _turnT*0.02;
+
+  /* pivotTop：旋转轴放在带顶还是带底。
+     腿带必须绕**髋**（带顶）转 —— 原来绕脚底转，腿的上端（髋）摆动量
+     = 腿高×sin(角度) ≈ 10px，而躯干带纹丝不动，交界处就裂开一道缝，
+     同时读作「小腿以脚为轴甩动」。躯干/头仍绕腰、颈（带底）转。 */
+  function band(y0,y1,dx,dy,rot,sys,pivotTop){
     const sy0=y0*H, sh=(y1-y0)*H;
     const dy0=-half+y0*S, dh=(y1-y0)*S;
+    const pv = pivotTop ? dy0 : (dy0+dh);
     ctx.save();
     ctx.translate(dx,dy);
-    ctx.translate(0,dy0+dh);                  // 支点：该带底边中心
+    ctx.translate(0,pv);
     if(rot) ctx.rotate(rot);
-    if(sys!==1) ctx.scale(1,sys);
-    ctx.translate(0,-(dy0+dh));
+    let _syf = sys*((y0<yHead)? _turnSy : 1);
+    let _sxf = (y0<yHead)? _turnSx : 1;
+    // 腿带的扁：转身时腿也跟着收
+    if(y0>=yHead) { _syf = sys; _sxf = 1 - _turnT*0.05; }
+    ctx.scale(_sxf,_syf);
+    ctx.translate(0,-pv);
     ctx.drawImage(im,0,sy0,W,sh,-half,dy0,S,dh);
     ctx.restore();
   }
 
   ctx.save();
-  ctx.imageSmoothingQuality='medium';         // 84px 缩放重采样；high 太吃 CPU，medium 是性价比拐点
+  ctx.imageSmoothingQuality='medium';
   ctx.translate(p.x+pose.ox, p.y-20+pose.oy-(p.lift||0));
   if(pose.rot) ctx.rotate(pose.rot);
   if(flip) ctx.scale(-1,1);
   ctx.translate(0,half); ctx.scale(psx,psy); ctx.translate(0,-half);
-  band(yLeg-OV/2, 1,            legDx, legDy, 0,      legSy);   // 腿先画，腰部被躯干盖住
-  band(yHead-OV/2, yLeg+OV/2,   torDx, torDy, torRot, torSy);   // 躯干
-  band(0, yHead+OV/2,           hdDx,  hdDy,  hdRot,  1);       // 头最后画，盖住颈口
+  band(yLeg-OV/2, 1,            legDx, legDy, legRot, legSy, true);
+  band(yHead-OV/2, yLeg+OV/2,   torDx, torDy, torRot, torSy, false);
+  band(0, yHead+OV/2,           hdDx,  hdDy,  hdRot,  1,     false);
   ctx.restore();
   return true;
 }
+/* 只画一套：走 / 站 / 出招共用同一套美术，靠分带程序化动画区分状态。
+   不做换套、不做溶解（换套会「变人物」，溶解会出现双剑重影）。 */
+function drawPlayerLayered(p,pose,psx,psy,flip){
+  return _layeredOne(p,pose,pose.key,pose.ph,flip,psx,psy);
+}
 /* 姿态：走路 / 出招（挥砍 or 施法）/ 迎战 */
 function playerPose(p){
-  const pose={key:G.char,ph:p.ph,moving:p.moving,flip:p.flip,turn:p.turn,ox:0,oy:0,rot:0,sx:1,sy:1};
+  /* 默认外观改用 _atk 套（起手架势）——idle 套的 4 帧几乎同一个站姿，读起来是一张立牌；
+     _atk 套侧身持剑、动作张力大，站 / 走 / 出手三段姿势连续（出手正从架势起手）。
+     缺 _atk 套的角色自动回退到 idle 套。 */
+  const _base=(IMG[G.char+'_atk']&&IMG[G.char+'_atk'].length)?G.char+'_atk':G.char;
+  /* 走路**不换套**（用户明确要求「不要变人物」）。
+     曾试过走路整套切 idle 套拿真迈步帧，副作用有三个，全是硬伤：
+       ① 两套原生朝向相反（_atk 朝右、idle 朝左），换套瞬间整张镜像反掉；
+       ② 站姿 / 走姿的剑位不同（一把在肩后、一把在身前），读作「换了个人」；
+       ③ 出招 / 受击要切回 _atk，来回切就是闪烁。
+     所以走路一律沿用当前默认套（_atk 第 0 帧），迈步感全部交给程序化分带动画
+     （腿带绕髋摆 + 躯干反向扭 + 头滞后），见 _layeredOne。 */
+  const pose={key:_base,ph:(_base===G.char?p.ph:0),moving:p.moving,flip:p.flip,turn:p.turn,
+              ox:0,oy:0,rot:0,sx:1,sy:1};
   const atk = p.atkT>0 ? (1-p.atkT/p.atkMax) : -1;
   const ap  = atk>=0 ? Math.pow(Math.sin(atk*Math.PI),0.7) : 0;
   if(atk>=0){
@@ -2718,10 +3109,15 @@ function playerPose(p){
     pose.oy=Math.sin(p.atkA)*ap*sp.lean*0.7 + ap*(sp.lift||0);
     pose.rot=ap*sp.rot*(Math.cos(p.atkA)>=0?1:-1);
     pose.sx=1+ap*0.11; pose.sy=1-ap*0.08;
-    if(Math.abs(Math.cos(p.atkA))>0.25){ pose.flip = ART_FACES_LEFT ? (Math.cos(p.atkA)>0) : (Math.cos(p.atkA)<0); pose.turn=pose.flip?-1:1; }
     const want=G.char+(sp.set==='cast'?'_cast':'_atk');
     const set=(IMG[want]&&IMG[want].length)?want:((IMG[G.char+'_atk']&&IMG[G.char+'_atk'].length)?G.char+'_atk':null);
     if(set){ pose.key=set; pose.ph=Math.min(atk*IMG[set].length, IMG[set].length-0.001); pose.moving=false; pose.rot*=0.55; }
+    /* 出招朝向：用 pose.key（此刻真正在画的那套）的朝向判镜像，
+       不能再用全局常量 —— _atk 套朝右、idle 套朝左，搞混就砍反方向 */
+    if(Math.abs(Math.cos(p.atkA))>0.25){
+      pose.flip = artFacesLeft(pose.key) ? (Math.cos(p.atkA)>0) : (Math.cos(p.atkA)<0);
+      pose.turn = pose.flip?-1:1;
+    }
   } else if(p.charging){
     // 蓄力：定住蓄势帧 + 发抖 + 下沉
     const set=(IMG[G.char+'_atk']&&IMG[G.char+'_atk'].length)?G.char+'_atk':null;
@@ -2744,24 +3140,53 @@ function playerPose(p){
   /* ---- 基础层：让「纸片」有重量 ---- */
   const _idle = (atk<0 && !p.charging && p.tauntT<=0 && p.hurtT<=0);
   const _wt = _idle ? (p.walkT||0) : 0;
+  const _dash = (p.dashT>0.01) ? Math.min(1, p.dashT/0.28) : 0;
   if(_wt>0.01){
-    // 步行：独立步频时钟驱动，幅度按「一个身高的 6%」给足，才看得见重量
     const _sp=(p.wph||0), _s=Math.sin(_sp), _c=Math.cos(_sp);
-    const _lift=Math.abs(_s);                       // 0..1 抬腿高度
-    const _land=Math.pow(Math.max(0,-_s),1.5);      // 落地瞬间（集中在谷底）
-    pose.oy -= _lift*5.6*_wt;                       // 上下弹跳 ≈ 5.6px / 84px
-    pose.sy += (_lift*0.048 - _land*0.075)*_wt;     // 腾空拉长 / 落地压扁
-    pose.sx += (-_lift*0.032 + _land*0.055)*_wt;
-    pose.ox += _c*2.6*_wt;                          // 左右重心交替
-    pose.rot += (p.flip?-1:1)*0.075*_wt;            // 前倾 ≈ 4.3°
+    const _lift=Math.abs(_s);
+    const _land=Math.pow(Math.max(0,-_s),1.5);
+    const _frc=p.flip?-1:1;
+
+    // 冲刺时走幅翻倍 + 整体前倾
+    const _dashBoost = 1 + _dash*0.30;
+
+    /* 幅度总原则：整身起伏 / 横摆 / 前倾全部收小，把「动」让给腿带。
+       真实走路时上半身几乎是稳的，观众看到的是腿在动 —— 全身一起动就读作「蹦」。 */
+    /* 整体只抬 2.2px（再大脚就离地了）；上下感主要交给躯干带的 torDy 反向扭 */
+    pose.oy -= _lift*2.2*_wt*_dashBoost;
+    pose.sy += (_lift*0.030 - _land*0.048)*_wt;
+    pose.sx += (-_lift*0.020 + _land*0.034)*_wt;
+    pose.ox += _c*2.4*_wt*_dashBoost;              // 横摆
+    pose.rot += _frc*(0.072*_wt + _dash*0.05);     // 持剑走路，前倾略多
+
+    /* ---- spike：起步被拽前倾、停下被甩后仰 ----
+       持续 ~0.14s，_spikeK 从 1 衰减到 0 */
+    if((p.spikeT||0)>0 && _wt>0.3){
+      const _spikeK = clamp((p.spikeT||0)/0.14, 0, 1);
+      /* 惯性本身是对的，但幅度要小：原来 0.18 rad ≈ 10.3°，起步瞬间前倾到 8.8°，
+         整张图像被人从背后拽了一把。现在 0.055 rad ≈ 3.2°，是「被轻轻带一下」。 */
+      pose.rot += _frc * p.spikeDir * 0.055 * _spikeK;
+      pose.ox  -= _frc * p.spikeDir * 1.5 * _spikeK;
+      pose.sy  += 0.010 * _spikeK;
+    }
+
+    /* ---- 走路时胸腔保留呼吸感（30% 幅度，与步频解耦） ---- */
+    const _br=Math.sin(G.t*1.9);
+    pose.sy += _br*0.007*_wt;
+    pose.sx -= _br*0.005*_wt;
+
+    /* 地形高频微抖已移除：41 rad/s ≈ 6.5Hz 的逐帧抖动读起来是「卡」，不是「地面粗糙」。
+       地面质感交给落地粒子换色去表达。 */
   } else if(_idle){
-    // 待机呼吸：胸腔起伏 + 极轻的上下浮动
     const _br=Math.sin(G.t*1.9);
     pose.sy += _br*0.017;
     pose.sx -= _br*0.011;
     pose.oy += _br*1.7;
   }
-  pose.idleW = _idle ? (1-_wt) : 0;   // 静止权重：攻击/受击时为 0，别叠呼吸
+  /* ---- 冲刺瞬间身体压扁（横向拉伸感） ---- */
+  if(_dash>0){ pose.sx *= 1 - _dash*0.06; pose.sy *= 1 + _dash*0.03; }
+  pose.idleW = _idle ? (1-_wt) : 0;
+  pose.turnT = p.turnT||0;
   return pose;
 }
 /* 残影（拖影）*/
@@ -2782,7 +3207,7 @@ function drawPlayer(p){
   pg.addColorStop(0,'rgba(206,222,240,.24)'); pg.addColorStop(1,'transparent');
   ctx.fillStyle=pg; ctx.beginPath(); ctx.arc(0,0,52,0,7); ctx.fill();
   const _wt0=(p.walkT||0);
-  const sb=p.moving?Math.abs(Math.sin(p.ph*0.5))*_wt0:0;
+  const sb=p.moving?Math.abs(Math.sin(p.wph||0))*_wt0:0;   // 影子跟着步频，别再跟慢速帧相位
   const _sk=1-sb*0.20;                                  // 抬腿时影子略收
   ctx.fillStyle='rgba(0,0,0,'+(0.50-sb*0.18).toFixed(2)+')';   // 外圈柔影
   ctx.beginPath(); ctx.ellipse(0,20,20*_sk,7*_sk,0,0,7); ctx.fill();
@@ -3105,9 +3530,9 @@ function bomberBlast(e){
   G.orbs.push({x:e.x,y:e.y,val:1,dead:false});
   const p=G.player;
   if(dist(e,p)<R && p.iframe<=0 && G.shieldT<=0){
-    p.hp-=e.dmg; p.iframe=0.4; G.hurt=1;
-    playerHurt(e.dmg, Math.atan2(p.y-e.y,p.x-e.x));
-    floatText(p.x,p.y-26,'-'+Math.round(e.dmg),'#ef6b52');
+    const _pd=e.dmg*DEFM(); p.hp-=_pd; p.iframe=0.4; G.hurt=1;
+    playerHurt(_pd, Math.atan2(p.y-e.y,p.x-e.x));
+    floatText(p.x,p.y-26,'-'+Math.round(_pd),'#ef6b52');
     if(p.hp<=0){ p.hp=0; gameOver(); }
   }
   beep(110,0.35,'sawtooth',0.07);
@@ -3126,6 +3551,101 @@ function tryDash(){
 }
 
 /* ============ 更新 ============ */
+/* ===== 手动出招 HC_MANUAL_ATK_V1：左键点按出招，长按青锋剑蓄力 =====
+   设计要点：
+   · 法宝不再自己动手，全部由「按住左键」驱动（各自冷却独立，按住即连发）。
+   · 青锋剑例外：按住时只蓄力，松手才出招 —— 短按=普通斩，长按=蓄力斩。
+   · 出招朝向优先鼠标所指，其次最近可见之妖，最后人物朝向。 */
+const CHARGE_MIN=0.22, CHARGE_MAX=1.05;      // 可放档 / 满蓄力（秒）
+function canFire(){ return !!(G && (G.hold || (G.firePull||0)>0)); }
+function chargePowerOf(ch){ return Math.max(0, Math.min(1, ((ch||0)-CHARGE_MIN)/(CHARGE_MAX-CHARGE_MIN))); }
+function chargeT(){ return chargePowerOf(G.charge||0); }
+/* 准星世界坐标；没有指针时退到身前 240px（雷印落点用） */
+function aimWorld(){
+  const p=G.player;
+  if(G.aimOn && G.aim) return {x:G.aim.x, y:G.aim.y};
+  const a=aimAngle();
+  return {x:p.x+Math.cos(a)*240, y:p.y+Math.sin(a)*240};
+}
+/* 按下的一瞬间：若有法宝正在冷却，记一笔 0.4s 的"想打"，
+   冷却一转好立刻补发。否则快速连点时每一下都撞在冷却上，全部作废。 */
+function queueShots(){
+  if(!G||!G.weapons||!G.req) return;
+  let worst=null;
+  for(const k in G.weapons){
+    if(k==='sword') continue;                     /* 青锋剑有自己的 pend 缓冲 */
+    if(G.wcd && G.wcd[k]>0 && G.req[k]!=null){
+      G.req[k]=0.4;
+      if(!worst || G.wcd[k]>G.wcd[worst]) worst=k;
+    }
+  }
+  /* 只在"点了但没打出去"时亮冷却弧；按住连发时不闪（否则准星圈会乱跳） */
+  if(worst) G.cdShow={id:worst, total:Math.max(G.wcd[worst],0.001), left:G.wcd[worst]};
+}
+function aimAngle(){
+  const p=G.player;
+  if(G.aimOn && G.aim){
+    const dx=G.aim.x-p.x, dy=G.aim.y-p.y;
+    if(Math.hypot(dx,dy)>8) return Math.atan2(dy,dx);
+  }
+  const best=nearestVisible(p);
+  if(best) return Math.atan2(best.y-p.y,best.x-p.x);
+  return p.face;
+}
+/* 青锋剑出招：pw=0 普通斩；pw>0 蓄力斩（0~1，越大范围与伤害越高） */
+function swordStrike(ang, pw){
+  const w=G.weapons.sword; if(!w) return;
+  const p=G.player, lv=w.lv, t5=lv>=5, pb=t5&&wPath('sword')==='b';
+  const sp=600+lv*22;
+  const baseDmg=(7+lv*5)*(lv>=3?1.45:1)*(t5?1.8:1)*G.atkMul;
+  G.wcd.sword=(0.70-lv*0.05)/G.aspdMul*(pb?1.5:1)*(pw>0?1.15:1);
+  if(pw<=0){
+    if(pb){
+      /* ★乙 一剑破万法：单柄巨剑气，无限贯穿整排 */
+      G.bullets.push({x:p.x,y:p.y,vx:Math.cos(ang)*sp*1.15,vy:Math.sin(ang)*sp*1.15,
+        dmg:baseDmg*2.6, r:16, life:1.9, color:'#fff2c0', kind:'blade', t5:true,
+        pierce:99, hit:new Set()});
+    } else {
+      const cnt=t5?3:(lv>=2?2:1), col=t5?'#ffd873':'#5fd6a8';
+      for(let i=0;i<cnt;i++){
+        const aa=ang+(cnt>1?(i-(cnt-1)/2)*0.15:0);
+        G.bullets.push({x:p.x,y:p.y,vx:Math.cos(aa)*sp,vy:Math.sin(aa)*sp,dmg:baseDmg,r:t5?9:5,life:1.6,
+          color:col, kind:'blade', t5:t5, swirl:lv>=4, split:t5?4:0});
+      }
+    }
+    playerAttack(ang, t5?'#ffd873':'#8fe0c0', 0, 'sword');
+    playSfx(t5?'swordBig':'sword');
+    return;
+  }
+  /* 蓄力斩：一道巨大剑气（满蓄力再添两道斜斩）+ 身前气环 */
+  const dmg=baseDmg*(1.9+2.4*pw);
+  const shot=function(aa,mult,r,life){
+    G.bullets.push({x:p.x,y:p.y,vx:Math.cos(aa)*sp*1.05,vy:Math.sin(aa)*sp*1.05,
+      dmg:dmg*mult, r:r, life:life, color:'#ffeaa8', kind:'blade', t5:true,
+      pierce:99, hit:new Set(), heavy:true});
+  };
+  shot(ang, 1, 13+11*pw, 1.55);
+  if(pw>0.5){ shot(ang-0.26, 0.46, 11, 1.3); shot(ang+0.26, 0.46, 11, 1.3); }
+  G.waves.push({x:p.x,y:p.y,r:12,max:(126+lv*14)*(0.9+0.75*pw),hit:new Set(),
+    dmg:dmg*0.42,color:'#ffdf9a',kick:150+190*pw});
+  G.shake=Math.max(G.shake,9+11*pw);
+  G.hitStop=Math.max(G.hitStop,0.04+0.05*pw);
+  burst(p.x,p.y,'#ffeaa8',14+Math.round(20*pw));
+  burst(p.x,p.y,'#ffffff',7+Math.round(9*pw));
+  playerAttack(ang,'#ffeaa8',0.34,'sword');
+  playSfx('swordBig');
+}
+/* 松开左键：短按=普通斩，够档=蓄力斩。
+   若正撞在冷却上（HC_MANUAL_ATK_V2），改为「缓冲」而非作废：冷却一结束即出招，
+   连点时手感连贯，蓄力斩也不会因为早松半秒白按。 */
+function swordRelease(){
+  if(!G || G.scene!=='level' || G.paused || G.over) return;
+  const ch=G.charge||0; G.charge=0;
+  if(!G.weapons || !G.weapons.sword) return;
+  const pw = (ch>=CHARGE_MIN) ? (0.35+0.65*chargePowerOf(ch)) : 0;
+  if(G.wcd.sword>0){ G.pend={ang:aimAngle(), pw:pw, t:0.5}; return; }
+  swordStrike(aimAngle(), pw);
+}
 function update(dt){
   G.time+=dt; G.t+=dt;
   if(G.test && G.scene==='level') testTickStats(dt);
@@ -3146,6 +3666,20 @@ function update(dt){
         color:'#e8d9a8', size:rnd(1.2,2.4), home:true, tx:p.x, ty:p.y-14}); }
     if(p.chargeT>=p.chargeDur) releaseUlt();
   }
+  /* 手动出招：点击脉冲衰减 + 青锋剑长按蓄力（松手才出招，见 swordRelease） */
+  if(G.firePull>0) G.firePull=Math.max(0,G.firePull-dt);
+  if(G.paused || G.over){ G.hold=false; G.charge=0; G.pend=null; }
+  if(G.pend){                                  /* 冷却缓冲：到点自动补刀 */
+    G.pend.t-=dt;
+    if(G.wcd.sword<=0){ const _p=G.pend; G.pend=null; swordStrike(_p.ang,_p.pw); }
+    else if(G.pend.t<=0) G.pend=null;
+  }
+  if(G.scene==='level' && G.hold && G.weapons.sword && !G.paused && !G.over){
+    G.charge=Math.min(CHARGE_MAX,(G.charge||0)+dt);
+    if(Math.random()<dt*20){ const _a=Math.random()*Math.PI*2, _r=rnd(32,54);
+      G.parts.push({x:p.x+Math.cos(_a)*_r, y:p.y+Math.sin(_a)*_r, vx:0, vy:0, life:0.5,
+        color:'#ffeaa8', size:rnd(1,2), home:true, tx:p.x, ty:p.y-14}); }
+  }
   for(const g of G.ghosts) g.life-=dt*4.2;
   if(G.ghosts.length) G.ghosts=G.ghosts.filter(g=>g.life>0);
   for(const sl of G.slashes) sl.t-=dt;
@@ -3158,45 +3692,93 @@ function update(dt){
   let mx=(G.keys.right?1:0)-(G.keys.left?1:0);
   let my=(G.keys.down?1:0)-(G.keys.up?1:0);
   const len=Math.hypot(mx,my); p.moving=len>0;
-  // 步态权重：起步 9/s 淡入、停步 12/s 淡出，避免走↔站硬切
+
+  /* ---- spike：起步前倾、停下后仰（被惯性拽） ----
+     持续约 0.14s，幅度按是走/停选择方向。
+     spike=1 起步（前倾）、-1 停下（后仰），spikeDir 保存哪个方向触发的。 */
+  const _edgeStart = p.moving && !p.lastMoving;
+  const _edgeStop  = !p.moving && p.lastMoving;
+  if(_edgeStart){ p.spike=1; p.spikeDir=1; p.spikeT=0.14; }
+  else if(_edgeStop){ p.spike=1; p.spikeDir=-1; p.spikeT=0.14; }
+  if((p.spikeT||0)>0){ p.spikeT-=dt; if(p.spikeT<=0){ p.spike=0; p.spikeDir=0; p.spikeT=0; } }
+  p.lastMoving = p.moving;
+
+  // 步态权重：起步 9/s 淡入、停步 12/s 淡出
   p.walkT = p.moving ? Math.min(1,(p.walkT||0)+dt*9) : Math.max(0,(p.walkT||0)-dt*12);
-  // 独立步频时钟：13 rad/s ≈ 2.1 Hz（每秒约两步），与贴图帧相位 ph 解耦
+
+  const _thm = G.theme ? G.theme.id : null;   // 只用于落地粒子换色
+
   if(p.moving){
     const _w0=p.wph||0;
-    p.wph=(_w0+dt*13)%6.283185307;
-    // 落地瞬间（sin 由正转负）脚下带起一小撮尘土，让角色真正踩在地上
+    const _spd=Math.hypot(p.mvx||0,p.mvy||0)||p.speed||200;
+    /* 步频：原 4.13Hz（215px/s 时）太碎，读作「快速倒腾小碎步」。
+       放到 3.58Hz（每步 60px ≈ 0.71 身高），频率降下来但步幅仍在可控范围。 */
+    const _rate=clamp(_spd/60*6.283185307, 12, 28);
+    p.wph=(_w0+dt*_rate)%6.283185307;
+    // 落地粒子（地形不同颜色不同）
     if(p.walkT>0.55 && Math.sin(_w0)>0 && Math.sin(p.wph)<=0 && G.parts.length<MAXP){
+      const _tc = (_thm==='water') ? '#7fc7e6' : (_thm==='stone' ? '#a8a18f' : (_thm==='tomb' ? '#8b7d72' : '#9a9384'));
+      const _tv = (_thm==='water') ? [rnd(-2.1,2.1), rnd(-2.3,-0.75)] : [rnd(-1.7,1.7), rnd(-1.3,-0.35)];
       for(let _i=0;_i<3;_i++){
         G.parts.push({x:p.x+rnd(-6,6), y:p.y+17+rnd(-2,2),
-          vx:rnd(-1.7,1.7), vy:rnd(-1.3,-0.35), life:1,
-          color:'#9a9384', size:rnd(1.2,2.3)});
+          vx:_tv[0], vy:_tv[1], life:1,
+          color:_tc, size:rnd(1.2,2.3)});   // 不写 gravity/drag：粒子更新循环并不读这两个字段
       }
     }
   }
+
   if(len>0){ mx/=len; my/=len;
-    if(Math.abs(mx)>0.1) p.flip = ART_FACES_LEFT ? (mx>0) : (mx<0);
-    p.face=Math.atan2(my,mx);
+    /* ---- 朝向 ----
+       ① 镜像与否按「当前默认套」的真实朝向算（有 _atk 用 _atk，缺套回退 idle）；
+       ② 只有横向分量够大才改朝向：纯上下走保持原朝向，不许转头。 */
+    if(Math.abs(mx)>0.01){
+      const _bk=(IMG[G.char+'_atk']&&IMG[G.char+'_atk'].length)?G.char+'_atk':G.char;
+      p.flip = artFacesLeft(_bk) ? (mx>0) : (mx<0);
+    }
+
+    /* face 必须保持瞬时精确：p.face 被 playerAttack 直接当作开火方向（全作十余处）。
+       改成插值后实测转身要 19 帧（0.32 秒）才到位，等于转身后三分之一秒内的攻击
+       还朝旧方向打 —— 这是功能性回退，不是视觉优化。turnT 只用 _diff 驱动压扁。 */
+    const _wantFace = Math.atan2(my,mx);
+    let _diff = _wantFace - p.face;
+    while(_diff> Math.PI) _diff -= Math.PI*2;
+    while(_diff<-Math.PI) _diff += Math.PI*2;
+    p.face = _wantFace;
+    p.faceInterp = p.face;
+
+    // turnT：转身横向压扁缓动（给 playerPose 用）
+    if(Math.abs(_diff)>0.3){ p.turnT = Math.min(1, (p.turnT||0)+dt*6); }
+    else if((p.turnT||0)>0) p.turnT = Math.max(0, (p.turnT||0)-dt*7);
+
     let sp=p.speed;
-    if(G.dashT>0){ sp*=3.6; G.dashT-=dt;
+    if(G.dashT>0){ sp*=3.6; G.dashT-=dt; p.dashT=0.28; p.dashFx=DASH_INVUL;
       if(p.ghostCd<=0){ p.ghostCd=0.028; const ps=playerPose(p);
-        addGhost({key:ps.key,ph:ps.ph,moving:true,flip:ps.flip,turn:ps.turn,
+        /* 残影要跟着「此刻真正在画的那套」走：冲刺多半发生在走路途中，
+           这时主套是 _atk 架势、实际画的是 idle 迈步套，不跟着换就成一串架势残影 */
+        const _gc=(ps.altKey&&ps.cross>=0.5);
+        addGhost({key:_gc?ps.altKey:ps.key, ph:_gc?ps.altPh:ps.ph, moving:true,
+          flip:_gc?ps.altFlip:ps.flip, turn:ps.turn,
           x:p.x+ps.ox,y:p.y-20+ps.oy,lift:p.lift,rot:ps.rot,sx:ps.sx,sy:ps.sy}); }
     }
-    if(p.charging) sp*=0.34;              // 蓄力时身法迟缓
-    if(p.hurtT>0) sp*=0.35;               // 受击硬直
-    if(G.slip && G.dashT<=0){             // 冬 · 冰面：加速慢、收脚滑
+    if(p.charging) sp*=0.34;
+    if(p.hurtT>0) sp*=0.35;
+    if(G.slip && G.dashT<=0){
       p.mvx=(p.mvx||0)+mx*sp*dt*5.4; p.mvy=(p.mvy||0)+my*sp*dt*5.4;
       const fr=Math.pow(0.0012,dt); p.mvx*=fr; p.mvy*=fr;
       const m2=Math.hypot(p.mvx,p.mvy), cap=sp*1.5;
       if(m2>cap){ p.mvx*=cap/m2; p.mvy*=cap/m2; }
     } else { p.mvx=mx*sp; p.mvy=my*sp; }
     p.x+=p.mvx*dt; p.y+=p.mvy*dt;
-    p.ph+=dt*12;
-  } else if(G.slip){                      // 冰面：松开方向后仍会滑一段
+    p.ph=(p.wph/6.283185307)*4;
+  } else if(G.slip){
     const fr=Math.pow(0.0012,dt); p.mvx=(p.mvx||0)*fr; p.mvy=(p.mvy||0)*fr;
     p.x+=p.mvx*dt; p.y+=p.mvy*dt;
     if(Math.hypot(p.mvx,p.mvy)<9){ p.mvx=0; p.mvy=0; }
-  } else { p.mvx=0; p.mvy=0; }
+  } else { p.mvx=0; p.mvy=0;
+    // 停下时 turnT 也慢慢复舒
+    if((p.turnT||0)>0) p.turnT = Math.max(0, (p.turnT||0)-dt*7);
+  }
+  if(G.dashT<=0 && p.dashT>0) p.dashT = Math.max(0, p.dashT-dt*3.5);  // dash 后身体姿态缓回
   if(G.scene==='hub' && G.room){
     const R=G.room;
     p.x=clamp(p.x,R.x+18,R.x+R.w-18); p.y=clamp(p.y,R.y+18,R.y+R.h-18);
@@ -3214,6 +3796,7 @@ function update(dt){
 
   // 相机
   G.cam.x=clamp(p.x-VW/2,0,WW-VW); G.cam.y=clamp(p.y-VH/2-(G.test?60:0),0,WH-VH);
+  syncAim();
 
   // 大厅 / 关内：交互检测
   if(G.scene==='hub'){
@@ -3285,9 +3868,9 @@ function update(dt){
               if(!e.dead){ addSlow(e,1.6,0.55); if(b.lava) addBurn(e,3.5,dm*0.12); } } }
           if(b.lava) G.lavas.push({x:b.x,y:b.y,r:38,life:3.4,dps:dm*0.09,tick:0});
           if(!b.friendly && p.iframe<=0 && Math.hypot(p.x-b.x,p.y-b.y)<104){
-            p.hp-=dm*0.7; p.iframe=0.4; G.hurt=1; G.shake=Math.max(G.shake,16);
-            playerHurt(dm*0.7, Math.atan2(p.y-b.y,p.x-b.x));
-            floatText(p.x,p.y-26,'-'+Math.round(dm*0.7),'#9fc6ff');
+            const _pd=dm*0.7*DEFM(); p.hp-=_pd; p.iframe=0.4; G.hurt=1; G.shake=Math.max(G.shake,16);
+            playerHurt(_pd, Math.atan2(p.y-b.y,p.x-b.x));
+            floatText(p.x,p.y-26,'-'+Math.round(_pd),'#9fc6ff');
             if(p.hp<=0){ p.hp=0; gameOver(); return; }
           }
           beep(b.friendly?150:90,0.34,b.friendly?'triangle':'sawtooth',0.05);
@@ -3306,40 +3889,18 @@ function update(dt){
   }
 
   /* ===== 法宝 5 级阶梯 ===== */
-  // 青锋剑
-  if(G.weapons.sword){
-    const lv=G.weapons.sword.lv, t5=lv>=5, pb=t5&&wPath('sword')==='b';
-    G.wcd.sword-=dt;
-    if(G.wcd.sword<=0){
-      const best=nearestVisible(p);
-      if(best){
-        G.wcd.sword=(0.70-lv*0.05)/G.aspdMul*(pb?1.5:1);
-        const base=Math.atan2(best.y-p.y,best.x-p.x);
-        const sp=600+lv*22, dmg=(7+lv*5)*(lv>=3?1.45:1)*(t5?1.8:1)*G.atkMul;
-        if(pb){
-          /* ★乙 一剑破万法：单柄巨剑气，无限贯穿整排 */
-          G.bullets.push({x:p.x,y:p.y,vx:Math.cos(base)*sp*1.15,vy:Math.sin(base)*sp*1.15,
-            dmg:dmg*2.6, r:16, life:1.9, color:'#fff2c0', kind:'blade', t5:true,
-            pierce:99, hit:new Set()});
-        } else {
-          const cnt=t5?3:(lv>=2?2:1), col=t5?'#ffd873':'#5fd6a8';
-          for(let i=0;i<cnt;i++){
-            const aa=base+(cnt>1?(i-(cnt-1)/2)*0.15:0);
-            G.bullets.push({x:p.x,y:p.y,vx:Math.cos(aa)*sp,vy:Math.sin(aa)*sp,dmg,r:t5?9:5,life:1.6,
-              color:col, kind:'blade', t5:t5, swirl:lv>=4, split:t5?4:0});
-          }
-        }
-        playerAttack(base, t5?'#ffd873':'#8fe0c0', 0, 'sword');
-        playSfx(t5?'swordBig':'sword');
-      }
-    }
-  }
+  if(!G.req) G.req={sword:0,wave:0,fire:0,thunder:0,frost:0,orbit:0};
+  for(const _rk in G.req){ if(G.req[_rk]>0) G.req[_rk]-=dt; }
+  if(G.cdShow){ G.cdShow.left-=dt; if(G.cdShow.left<=0) G.cdShow=null; }
+  // 青锋剑：不再自动开火，出招由左键驱动（swordStrike），此处只推进冷却
+  if(G.weapons.sword){ G.wcd.sword-=dt; }
   // 环身剑阵
   if(G.weapons.orbit){
     const og=orbitRings('orbit'), lv=og.lv, t5=og.t5, pb=og.pb;
     G.orbitAngle+=dt*(2.0+lv*0.16)*(lv>=3?1.4:1);
     G.wcd.orbit-=dt;
-    if(lv>=4 && G.wcd.orbit<=0){          // 4 级：剑气外放
+    if(lv>=4 && (canFire()||G.req.orbit>0) && G.wcd.orbit<=0){   // 4 级：剑气外放
+      G.req.orbit=0;
       G.wcd.orbit=pb?0.95:(t5?1.1:1.6);
       const nw=pb?3:1;                     // ★乙 剑冢：一次连扫三道大剑气
       for(let k=0;k<nw;k++){
@@ -3355,7 +3916,7 @@ function update(dt){
     if(t5 && !pb){                         // ★甲 万剑归宗：剑阵离体，索敌而击
       if(G.orbitShot==null) G.orbitShot=1.2;
       G.orbitShot-=dt;
-      if(G.orbitShot<=0){
+      if(G.orbitShot<=0 && canFire()){
         G.orbitShot=2.4;
         const pool=visEnemies().slice(0,8), cnt=Math.max(6,pool.length), rad=54+lv*4;
         for(let i=0;i<cnt;i++){
@@ -3374,8 +3935,9 @@ function update(dt){
   if(G.weapons.wave){
     const lv=G.weapons.wave.lv, t5=lv>=5, pb=t5&&wPath('wave')==='b';
     G.wcd.wave-=dt;
-    if(G.wcd.wave<=0){
-      G.wcd.wave=(2.5-lv*0.14)/G.aspdMul*(pb?1.3:1);
+    if((canFire()||G.req.wave>0) && G.wcd.wave<=0){
+      G.req.wave=0;
+      G.wcd.wave=(2.2-lv*0.13)/G.aspdMul*(pb?1.3:1);
       const maxR=(190+lv*16)*(pb?1.75:1);
       const mk=(mult,dmg)=>({x:p.x,y:p.y,r:10,max:maxR*mult,hit:new Set(),
         dmg:(9+lv*6)*G.atkMul*dmg,color:pb?'#ffd9a0':(t5?'#8fd0ff':'#7fb8d8'),
@@ -3402,11 +3964,11 @@ function update(dt){
   if(G.weapons.fire){
     const lv=G.weapons.fire.lv, t5=lv>=5, pb=t5&&wPath('fire')==='b';
     G.wcd.fire-=dt;
-    if(G.wcd.fire<=0){
-      const best=nearestVisible(p);
-      if(best){
-        G.wcd.fire=(1.5-lv*0.09)/G.aspdMul*(pb?1.4:1);
-        const a=Math.atan2(best.y-p.y,best.x-p.x), sp=t5?400:430;
+    if((canFire()||G.req.fire>0) && G.wcd.fire<=0){
+      {                                             /* HC_AIM_POINT_V1：朝准星出招，无妖也放得出去 */
+        G.req.fire=0;
+        G.wcd.fire=(1.2-lv*0.07)/G.aspdMul*(pb?1.4:1);
+        const a=aimAngle(), sp=t5?400:430;
         if(pb){
           /* ★乙 燎原符雨：朝视野内 5 只妖各掷一枚火符，落点必留岩浆 */
           const pool=visEnemies().slice(0,5);
@@ -3436,20 +3998,25 @@ function update(dt){
   if(G.weapons.thunder){
     const lv=G.weapons.thunder.lv, t5=lv>=5, pb=t5&&wPath('thunder')==='b';
     G.wcd.thunder-=dt;
-    if(G.wcd.thunder<=0){
+    if((canFire()||G.req.thunder>0) && G.wcd.thunder<=0){
       const pool=visEnemies();
-      if(pool.length){
-        G.wcd.thunder=(2.5-lv*0.15)/G.aspdMul*(pb?1.35:1);
+      {                                             /* 无妖时朝准星落雷（原来直接什么都不放） */
+        G.req.thunder=0;
+        G.wcd.thunder=(2.1-lv*0.13)/G.aspdMul*(pb?1.35:1);
         /* ★乙 五雷正法：只劈两道，但锁定最厚之妖、雷柱极粗、必麻痹 */
         if(pb) pool.sort(function(x,y){ return (y.hp+(y.shield||0)*0.5)-(x.hp+(x.shield||0)*0.5); });
         const n=pb?2:(t5?6:(lv>=3?4:2));
+        if(!pool.length){
+          const ap=aimWorld();
+          G.bolts.push({x:ap.x,y:ap.y,t:0.32,dmg:(14+lv*7)*G.atkMul*0.9,
+            chain:false, ring:false, stun:(lv>=4||pb), r:pb?205:(lv>=3?82:66), color:'#a9d0ff'});
+        }
         for(let i=0;i<n && pool.length;i++){
           const e=pool.splice(pb?0:Math.floor(Math.random()*pool.length),1)[0];
           G.bolts.push({x:e.x,y:e.y,t:0.32,dmg:(14+lv*7)*G.atkMul*(pb?3.4:(t5?1.7:1)),
             chain:(lv>=2||pb), ring:(t5&&!pb), stun:(lv>=4||pb), r:pb?205:(lv>=3?82:66), color:'#a9d0ff'});
         }
-        const bb=nearestVisible(p);
-        playerAttack(bb?Math.atan2(bb.y-p.y,bb.x-p.x):p.face,'#a9d0ff',0,'thunder');
+        playerAttack(aimAngle(),'#a9d0ff',0,'thunder');
          playSfx('thunder');
       }
     }
@@ -3458,11 +4025,11 @@ function update(dt){
   if(G.weapons.frost){
     const lv=G.weapons.frost.lv, t5=lv>=5, pb=t5&&wPath('frost')==='b';
     G.wcd.frost-=dt;
-    if(G.wcd.frost<=0){
-      const best=nearestVisible(p);
-      if(best){
-        G.wcd.frost=(1.35-lv*0.08)/G.aspdMul;
-        const a=Math.atan2(best.y-p.y,best.x-p.x), sp=700;
+    if((canFire()||G.req.frost>0) && G.wcd.frost<=0){
+      {                                             /* 同上：朝准星 */
+        G.req.frost=0;
+        G.wcd.frost=(1.1-lv*0.06)/G.aspdMul;
+        const a=aimAngle(), sp=700;
         if(pb){
           /* ★乙 玄冰镜界：缓慢巨大冰球，触之炸开冰暴并结出寒霜地面 */
           G.bullets.push({x:p.x,y:p.y,vx:Math.cos(a)*330,vy:Math.sin(a)*330,
@@ -3643,8 +4210,8 @@ function update(dt){
               }
             }
           }
-          if(e.chargeT>0 && dist(e,p)<e.r+p.r*0.9 && p.iframe<=0){ p.hp-=e.dmg*0.8; p.iframe=0.4; G.hurt=1; G.shake=20;
-            playerHurt(e.dmg*0.8, e.chargeA); floatText(p.x,p.y-26,'-'+Math.round(e.dmg*0.8),'#ef6b52');
+          if(e.chargeT>0 && dist(e,p)<e.r+p.r*0.9 && p.iframe<=0){ const _pd=e.dmg*0.8*DEFM(); p.hp-=_pd; p.iframe=0.4; G.hurt=1; G.shake=20;
+            playerHurt(_pd, e.chargeA); floatText(p.x,p.y-26,'-'+Math.round(_pd),'#ef6b52');
             if(p.hp<=0){ p.hp=0; gameOver(); return; } }
         } else if(e.windT>0){
           e.windT-=dt; chasing=false;
@@ -3685,7 +4252,7 @@ function update(dt){
         if(e.waveCd<=0){ e.waveCd=e.phase2?4.6:7.0;
           G.waves.push({x:e.x,y:e.y,r:14,max:540,hit:new Set(),dmg:0,color:'#c9a0ff'});
           G.shake=22; beep(90,0.5,'sawtooth',0.07);
-          if(ed<540 && p.iframe<=0){ const wd=18*((G.df&&G.df.mult)||1); p.hp-=wd; p.iframe=0.4; G.hurt=1;
+          if(ed<540 && p.iframe<=0){ const wd=18*((G.df&&G.df.mult)||1)*DEFM(); p.hp-=wd; p.iframe=0.4; G.hurt=1;
             playerHurt(wd, Math.atan2(p.y-e.y,p.x-e.x)); floatText(p.x,p.y-26,'-'+Math.round(wd),'#ef6b52');
             if(p.hp<=0){ p.hp=0; gameOver(); return; } }
         }
@@ -3749,9 +4316,9 @@ function update(dt){
     }
     // 近身伤害（爆妖靠引信、冲撞中的妖王不再触发）
     if(e.dmg>0 && e.type!=='bomber' && !(e.chargeT>0) && dist(e,p)<e.r+p.r*0.7 && e.atkCd<=0 && p.iframe<=0 && G.shieldT<=0){
-      p.hp-=e.dmg; p.iframe=0.35; e.atkCd=0.6; G.shake=e.boss?18:11; G.hurt=1; G.hitStop=Math.max(G.hitStop,0.03);
-      playerHurt(e.dmg, Math.atan2(p.y-e.y, p.x-e.x));
-      floatText(p.x,p.y-26,'-'+e.dmg,'#ef6b52'); burst(p.x,p.y,'#ae392d',10);
+      const _pd=e.dmg*DEFM(); p.hp-=_pd; p.iframe=0.35; e.atkCd=0.6; G.shake=e.boss?18:11; G.hurt=1; G.hitStop=Math.max(G.hitStop,0.03);
+      playerHurt(_pd, Math.atan2(p.y-e.y, p.x-e.x));
+      floatText(p.x,p.y-26,'-'+Math.round(_pd),'#ef6b52'); burst(p.x,p.y,'#ae392d',10);
       beep(140,0.12,'sawtooth',0.045);
       if(p.hp<=0){ p.hp=0; gameOver(); return; }
     }
@@ -3762,9 +4329,9 @@ function update(dt){
     b.x+=b.vx*dt; b.y+=b.vy*dt; b.life-=dt;
     if(b.life<=0||b.x<0||b.x>WW||b.y<0||b.y>WH) b.dead=true;
     if(!b.dead && p.iframe<=0 && G.shieldT<=0 && Math.hypot(b.x-p.x,b.y-p.y)<p.r*0.95+b.r){
-      b.dead=true; p.hp-=b.dmg; p.iframe=0.35; G.hurt=1; G.shake=Math.max(G.shake,9);
-      playerHurt(b.dmg, Math.atan2(p.y-b.y,p.x-b.x));
-      floatText(p.x,p.y-26,'-'+Math.round(b.dmg),'#ef6b52'); burst(b.x,b.y,b.color,12);
+      b.dead=true; const _pd=b.dmg*DEFM(); p.hp-=_pd; p.iframe=0.35; G.hurt=1; G.shake=Math.max(G.shake,9);
+      playerHurt(_pd, Math.atan2(p.y-b.y,p.x-b.x));
+      floatText(p.x,p.y-26,'-'+Math.round(_pd),'#ef6b52'); burst(b.x,b.y,b.color,12);
       beep(150,0.12,'sawtooth',0.04);
       if(p.hp<=0){ p.hp=0; gameOver(); return; }
     }
@@ -3869,6 +4436,7 @@ function update(dt){
       const n=(pb?3:(t5?4:(1+Math.round(lv*0.6))))*(ring?1.2:1), rad=(54+lv*4)*(ring?(1+ring*0.3):1);
       for(let i=0;i<n;i++){
         const a=G.orbitAngle+i*(Math.PI*2/n)+(ring?0.4:0);
+        /* 剑阵上下浮动已移除：法宝是「悬浮的」，跟着步频一起蹦反而像挂在身上 */
         const bx=p.x+Math.cos(a)*rad, by=p.y+Math.sin(a)*rad;
         for(const e of G.enemies){ if(e.dead||e.hitCd>0||!inView(e))continue;
           if(dist({x:bx,y:by},e)<e.r+9){
@@ -4050,6 +4618,10 @@ function update(dt){
   if(G.parts.length>MAXP) G.parts.splice(0, G.parts.length-MAXP);   // 硬上限兜底
   for(const tt of G.texts){ tt.y+=tt.vy*dt; tt.life-=dt*1.4; }
   G.texts=G.texts.filter(tt=>tt.life>0);
+  if(G.sparks&&G.sparks.length){
+    for(const sp of G.sparks) sp.t+=dt;
+    G.sparks=G.sparks.filter(sp=>sp.t<sp.life);
+  }
   updateCritters(dt);
   if(G.shake>0) G.shake=Math.max(0,G.shake-dt*40);
 }
@@ -4151,7 +4723,8 @@ function hurtEnemy(e,dmg,opt){
   if(e.shield>0){
     const a=Math.min(e.shield,dmg); e.shield-=a; dmg-=a;
     floatText(e.x,e.y-e.r-8,Math.round(a),'#79b8e8');
-    if(e.shield<=0){ e.shield=0; burst(e.x,e.y,'#4f8fc0',18); floatText(e.x,e.y-e.r-26,'破盾','#79b8e8'); }
+    if(e.shield<=0){ e.shield=0; burst(e.x,e.y,'#4f8fc0',18); hitSpark(e.x,e.y-e.r*0.5,'#8fd0ff',2.0);
+      floatText(e.x,e.y-e.r-26,'破盾','#79b8e8'); }
   }
   if(dmg>0){
     if(e.dummy){                                   /* 木桩：只记账，不扣血 */
@@ -4162,6 +4735,9 @@ function hurtEnemy(e,dmg,opt){
       e.swayV=(e.swayV||0)+_sg*Math.min(1.8, 0.2+dmg*0.005);
     }
     e.hp-=dmg;
+    /* 每次命中都放一朵火花：暴击更大更亮。位置在受击体半高偏上，避开脚下的影子与地面特效。 */
+    hitSpark(e.x+rnd(-e.r*0.42,e.r*0.42), e.y-e.r*0.55+rnd(-e.r*0.38,e.r*0.38),
+             (opt&&opt.color)||'#ffd9a0', isCrit?1.95:0.92);
     if(isCrit){                                        // 暴击：大号描边字 + 额外顿帧 + 更亮的迸溅
       floatText(e.x,e.y-e.r-(e.shield>0?34:18), Math.round(dmg), (opt&&opt.critCol)||'#ffd873', {size:24, oc:'#7d2418'});
       G.hitStop=Math.max(G.hitStop, 0.05);
@@ -4199,6 +4775,7 @@ function killEnemy(e){
   G.energy=Math.min(100, G.energy+(e.boss?34:(e.elite?10:5))*((G.mods&&G.mods.energy)||1));
   G.hitStop=Math.max(G.hitStop, e.boss?0.1:0.035);
   burst(e.x,e.y,e.color,e.boss?46:14);
+  hitSpark(e.x,e.y-e.r*0.5,'#fff0cf',e.boss?2.2:1.25);
   G.waves.push({x:e.x,y:e.y,r:6,max:e.boss?150:56,hit:new Set(),dmg:0,color:'#efe2c2'});
   if(G.hitHeal>0 && !e.boss) G.player.hp=Math.min(G.player.maxhp,G.player.hp+G.hitHeal);
   if(e.boss){
@@ -4469,6 +5046,142 @@ function drawBackdrop(SS){
 }
 
 /* ============ 渲染 ============ */
+/* 蓄力读条：环身一圈；够档转金色，满蓄力荡开光环 */
+function drawChargeRing(p){
+  if(!G.hold || !G.weapons || !G.weapons.sword || G.paused || G.over) return;
+  const t=Math.min(1,(G.charge||0)/CHARGE_MAX);
+  if(t<=0.02) return;
+  const full=t>=0.999, ready=(G.charge||0)>=CHARGE_MIN, R=34, cy=p.y+2;
+  ctx.save(); ctx.lineCap='round';
+  /* 地面暖光：蓄得越满，脚下这一圈越亮（青 → 金） */
+  const gcol=full?'255,243,204':(ready?'255,216,115':'143,224,192');
+  const gr=R+18+t*14;
+  const gl=ctx.createRadialGradient(p.x,cy,2,p.x,cy,gr);
+  gl.addColorStop(0,'rgba('+gcol+','+(0.12+0.14*t).toFixed(2)+')');
+  gl.addColorStop(0.60,'rgba('+gcol+','+(0.045+0.06*t).toFixed(2)+')');
+  gl.addColorStop(1,'rgba('+gcol+',0)');
+  ctx.fillStyle=gl; ctx.beginPath(); ctx.ellipse(p.x,cy,gr,gr*0.52,0,0,7); ctx.fill();
+  ctx.globalAlpha=0.50; ctx.strokeStyle='rgba(10,12,16,.80)'; ctx.lineWidth=6;
+  ctx.beginPath(); ctx.arc(p.x,cy,R,0,7); ctx.stroke();
+  ctx.globalAlpha=0.95;
+  ctx.strokeStyle=full?'#fff3cc':(ready?'#ffd873':'#8fe0c0');
+  ctx.lineWidth=4; ctx.shadowColor=ctx.strokeStyle; ctx.shadowBlur=full?18:10;
+  ctx.beginPath(); ctx.arc(p.x,cy,R,-Math.PI/2,-Math.PI/2+Math.PI*2*t); ctx.stroke();
+  ctx.shadowBlur=0;
+  if(ready){                                   /* 可放档：一道刻痕 */
+    const a=-Math.PI/2+Math.PI*2*(CHARGE_MIN/CHARGE_MAX);
+    ctx.globalAlpha=0.85; ctx.strokeStyle='#fff6d8'; ctx.lineWidth=1.8;
+    ctx.beginPath();
+    ctx.moveTo(p.x+Math.cos(a)*(R-7), cy+Math.sin(a)*(R-7));
+    ctx.lineTo(p.x+Math.cos(a)*(R+7), cy+Math.sin(a)*(R+7)); ctx.stroke();
+  }
+  if(full){                                    /* 满蓄力：外扩脉冲 */
+    const pu=0.5+0.5*Math.sin(G.t*9);
+    ctx.globalAlpha=0.14+0.18*pu; ctx.strokeStyle='#ffd873'; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(p.x,cy,R+5+8*pu,0,7); ctx.stroke();
+  }
+  ctx.restore();
+}
+/* 蓄力时身上的光：环绕的金弧 + 向体内汇聚的能量点。
+   画在 drawPlayer 之后（人物之上），才有「身上在发功」的层次；只靠脚下读条太远。 */
+function drawChargeAura(p){
+  if(!G.hold || !G.weapons || !G.weapons.sword || G.paused || G.over) return;
+  const t=Math.min(1,(G.charge||0)/CHARGE_MAX);
+  if(t<=0.06) return;
+  const ready=(G.charge||0)>=CHARGE_MIN, full=t>=0.999;
+  const col=full?'#fff3cc':(ready?'#ffd873':'#8fe0c0');
+  const cx=p.x, cy=p.y-26;                 /* 胸口位置，不是脚下 */
+  ctx.save();
+  /* 身周柔光：两层低透明度，别套 lighter（整批特效 lighter 会过曝） */
+  const rr=38+t*22;
+  const rg=ctx.createRadialGradient(cx,cy,2,cx,cy,rr);
+  rg.addColorStop(0,'rgba(255,232,160,'+(0.15+0.23*t).toFixed(2)+')');
+  rg.addColorStop(0.5,'rgba(255,206,110,'+(0.07+0.12*t).toFixed(2)+')');
+  rg.addColorStop(1,'rgba(255,190,90,0)');
+  ctx.fillStyle=rg; ctx.beginPath(); ctx.arc(cx,cy,rr,0,7); ctx.fill();
+  /* 三条环绕的气弧：越满转得越快、越亮、越粗 */
+  ctx.lineCap='round'; ctx.shadowColor=col;
+  const spin=G.t*(2.4+6.0*t);
+  for(let i=0;i<3;i++){
+    const R=21+i*8.5+t*7, a0=spin*(1+i*0.42)+i*2.6;
+    const len=0.62+0.42*t+i*0.12;                 /* 三条不一样长，才不读成同心圆 */
+    const base=(0.36+0.54*t)*(i?0.64:1.0);
+    ctx.strokeStyle=col; ctx.shadowBlur=(i===0)?(9+11*t):0;   /* 只给内圈开 blur，三圈都开太贵 */
+    /* 拖尾：前段粗、后段细，像被吸进去的气流 */
+    ctx.globalAlpha=base; ctx.lineWidth=2.0+1.1*t;
+    ctx.beginPath(); ctx.arc(cx,cy,R,a0,a0+len*0.45); ctx.stroke();
+    ctx.globalAlpha=base*0.55; ctx.lineWidth=1.1+0.5*t;
+    ctx.beginPath(); ctx.arc(cx,cy,R,a0+len*0.45,a0+len); ctx.stroke();
+  }
+  /* 向内吸的能量点：确定性相位（不用粒子池，蓄力不会掉帧） */
+  const N=Math.round(5+10*t);
+  for(let i=0;i<N;i++){
+    const sq=Math.sin(i*12.9898)*43758.5453, rnd1=sq-Math.floor(sq);
+    const sq2=Math.sin(i*78.233)*12741.11, rnd2=sq2-Math.floor(sq2);
+    const spd=0.55+0.9*rnd1;
+    const ph=((G.t*spd*(0.55+0.5*t)+rnd2)%1+1)%1;     /* 0 外 → 1 内 */
+    const R=56*(1-ph)+9, a=rnd1*6.283+G.t*(0.7+spd*0.4)+t*1.4;
+    const px=cx+Math.cos(a)*R, py=cy+Math.sin(a)*R*0.88-ph*5;
+    ctx.globalAlpha=(0.85-ph*0.8)*(0.34+0.66*t);
+    ctx.fillStyle=col;
+    ctx.beginPath(); ctx.arc(px,py,1.0+1.9*(1-ph)*t,0,7); ctx.fill();
+  }
+  /* 上升的光丝：够档后才有，像被气提起的劲（武侠聚气，不是纯发光） */
+  if(ready){
+    const M=Math.round(3+3*t);
+    for(let i=0;i<M;i++){
+      const sq=Math.sin(i*31.7)*9311.7, r1=sq-Math.floor(sq);
+      const bx=cx+(r1-0.5)*52, ph=((G.t*0.85+r1)%1+1)%1;
+      const by=cy+32-ph*58, f=Math.sin(ph*Math.PI);
+      ctx.globalAlpha=f*(0.24+0.36*t);
+      ctx.strokeStyle=col; ctx.lineWidth=1.3; ctx.shadowBlur=0;
+      ctx.beginPath();
+      ctx.moveTo(bx, by);
+      ctx.lineTo(bx+Math.sin(G.t*3+r1*6.5)*2.4, by-13*f); ctx.stroke();
+    }
+  }
+  /* 满蓄：一圈外扩脉冲 + 四道向内收的气流（像剑锋聚气） */
+  if(full){
+    const pu=0.5+0.5*Math.sin(G.t*9);
+    ctx.globalAlpha=0.20+0.20*pu; ctx.strokeStyle='#fff3cc'; ctx.lineWidth=2.2; ctx.shadowBlur=12;
+    ctx.beginPath(); ctx.arc(cx,cy,34+11*pu,0,7); ctx.stroke();
+    for(let i=0;i<4;i++){
+      const a=i*Math.PI/2+spin*0.55;
+      ctx.globalAlpha=0.26+0.24*pu; ctx.lineWidth=2;
+      ctx.beginPath();
+      ctx.moveTo(cx+Math.cos(a)*47, cy+Math.sin(a)*41);
+      ctx.lineTo(cx+Math.cos(a)*24, cy+Math.sin(a)*21); ctx.stroke();
+    }
+  }
+  ctx.shadowBlur=0;
+  ctx.restore();
+}
+/* 准星：落在鼠标所指之处（触屏不画） */
+function drawAimMark(){
+  if(!G.aimOn || !G.aim || TOUCHUI) return;
+  const x=G.aim.x, y=G.aim.y;
+  const sw=!!(G.weapons && G.weapons.sword);
+  const hot=sw && G.hold && (G.charge||0)>=CHARGE_MIN;
+  const cold=!!(G.cdShow && G.cdShow.left>0);
+  const col=hot?'#fff3cc':(sw?(cold?'#c99a62':'#ffd873'):'#8fe0c0');
+  ctx.save();
+  ctx.globalAlpha=cold?0.46:0.68; ctx.strokeStyle=col; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.arc(x,y,7,0,7); ctx.stroke();
+  ctx.globalAlpha=0.45;
+  for(let i=0;i<4;i++){ const a=i*Math.PI/2+Math.PI/4;
+    ctx.beginPath();
+    ctx.moveTo(x+Math.cos(a)*10, y+Math.sin(a)*10);
+    ctx.lineTo(x+Math.cos(a)*15, y+Math.sin(a)*15); ctx.stroke(); }
+  ctx.globalAlpha=0.9; ctx.fillStyle=col;
+  ctx.beginPath(); ctx.arc(x,y,1.6,0,7); ctx.fill();
+  /* 冷却环：外圈剩多少就画多少，转到空即「可出」。点了没反应时至少看得见原因 */
+  if(cold){
+    const f=Math.max(0,Math.min(1,G.cdShow.left/G.cdShow.total));
+    ctx.globalAlpha=0.62; ctx.strokeStyle='#e0785a'; ctx.lineWidth=2.4;
+    ctx.beginPath(); ctx.arc(x,y,12.5,-Math.PI/2,-Math.PI/2+Math.PI*2*f); ctx.stroke();
+  }
+  ctx.restore();
+}
 function render(){
   const p=G.player;
   ctx.setTransform(DPRS,0,0,DPRS,0,0);   // 高分屏：后备分辨率放大，逻辑坐标仍是 900x600
@@ -4613,7 +5326,7 @@ function render(){
   objs.push(p);
   objs.sort((a,b)=>a.y-b.y);
   for(const o of objs){
-    if(o===p){ drawGhosts(); drawPlayer(p); if(G.scene==='hub') drawHubFront(); }
+    if(o===p){ if(G.scene==='level') drawChargeRing(p); drawGhosts(); drawPlayer(p); if(G.scene==='level') drawChargeAura(p); if(G.scene==='hub') drawHubFront(); }
     else if(TALLVEG[o.t]) drawTerrainEl(o);
     else drawMonster(o, Math.atan2(p.y-o.y,p.x-o.x));
   }
@@ -4766,12 +5479,13 @@ function render(){
     while(yy<b.y){ yy+=rnd(26,52); ctx.lineTo(b.x+rnd(-9,9), Math.min(yy,b.y)); }
     ctx.stroke();
   }
-  // 环身剑阵
+  // 环身剑阵（绘制）
   if(G.weapons.orbit){
     const og=orbitRings('orbit'), lv=og.lv, t5=og.t5, pb=og.pb, rings=og.rings;
     for(let ring=0;ring<rings;ring++){
       const n=(pb?3:(t5?4:(1+Math.round(lv*0.6))))*(ring?1.2:1), rad=(54+lv*4)*(ring?(1+ring*0.3):1), bw=pb?16:(t5?15:(9+lv));
-      for(let i=0;i<n;i++){ const a=G.orbitAngle+i*(Math.PI*2/n)+(ring?0.4:0);
+      for(let i=0;i<n;i++){
+        const a=G.orbitAngle+i*(Math.PI*2/n)+(ring?0.4:0);
         const bx=p.x+Math.cos(a)*rad, by=p.y+Math.sin(a)*rad, a2=a+Math.PI/2;
         ctx.strokeStyle=pb?'#ffcf6a':(t5?'#bff0ff':'#8fe0c0'); ctx.lineWidth=pb?4.5:(t5?4:3);
         ctx.shadowColor=ctx.strokeStyle; ctx.shadowBlur=pb?19:(t5?15:9);
@@ -4839,6 +5553,41 @@ function render(){
     ctx.globalAlpha=1;
     ctx.restore();
   }
+  /* 命中火花：环 → 刺 → 芯。全部用纯色填充/描边，不叠 lighter、不开 shadowBlur，
+     十几二十个同时出现也不会掉帧（阴影模糊是 canvas2d 里最贵的一项）。 */
+  if(G.sparks&&G.sparks.length){
+    for(const sp of G.sparks){
+      const k=sp.t/sp.life, ez=1-Math.pow(1-k,2.4);
+      const a=(1-k)*(1-k);
+      const R=13*sp.pw;
+      /* 冲击环：外彩内白两道。双环比单环更像「被撞开」，单环读起来只是波纹 */
+      ctx.globalAlpha=a;
+      ctx.strokeStyle=sp.color; ctx.lineWidth=Math.max(1.2,3.0*sp.pw*(1-k*0.7));
+      ctx.beginPath(); ctx.arc(sp.x,sp.y,R*(0.22+ez*1.15),0,7); ctx.stroke();
+      ctx.strokeStyle='rgba(255,255,255,'+(0.72*a).toFixed(3)+')';
+      ctx.lineWidth=Math.max(0.8,1.5*sp.pw*(1-k));
+      ctx.beginPath(); ctx.arc(sp.x,sp.y,R*(0.18+ez*0.82),0,7); ctx.stroke();
+      /* 星芒：锥形三角，根部粗、尖端细，长短交错 */
+      ctx.fillStyle='#ffffff';
+      for(let i=0;i<sp.rays.length;i++){
+        const ang=sp.rot+i*(6.2831853/sp.rays.length)+ez*0.30;
+        const ln=R*sp.rays[i]*(0.55+ez*1.45);
+        const wd=Math.max(0.9,R*0.155*(1-k*0.6));
+        const ca=Math.cos(ang), sa=Math.sin(ang);
+        ctx.beginPath();
+        ctx.moveTo(sp.x+ca*ln, sp.y+sa*ln);
+        ctx.lineTo(sp.x-ca*wd-sa*wd*0.9, sp.y-sa*wd+ca*wd*0.9);
+        ctx.lineTo(sp.x-ca*wd+sa*wd*0.9, sp.y-sa*wd-ca*wd*0.9);
+        ctx.closePath(); ctx.fill();
+      }
+      /* 彩晕 + 白芯：芯比芒更亮，是「过曝」的那一下 */
+      ctx.globalAlpha=a*0.50; ctx.fillStyle=sp.color;
+      ctx.beginPath(); ctx.arc(sp.x,sp.y,R*0.62*(1-k*0.40),0,7); ctx.fill();
+      ctx.globalAlpha=Math.min(1,a*1.15); ctx.fillStyle='#ffffff';
+      ctx.beginPath(); ctx.arc(sp.x,sp.y,Math.max(1.2,R*0.34*(1-k*0.55)),0,7); ctx.fill();
+    }
+    ctx.globalAlpha=1;
+  }
   // 粒子——叠加发光（小颗粒，安全）
   for(const pa of G.parts){ ctx.globalAlpha=Math.max(0,pa.life); ctx.fillStyle=pa.color; ctx.beginPath(); ctx.arc(pa.x,pa.y,pa.size,0,7); ctx.fill(); }
   ctx.globalAlpha=1;
@@ -4848,12 +5597,17 @@ function render(){
   for(const tt of G.texts){
     const _ts=tt.size||15;
     ctx.globalAlpha=Math.max(0,tt.life); ctx.font='700 '+_ts+'px sans-serif';
-    if(tt.oc && _ts>16){                       /* 暴击/元素反应：先描粗边再填色，从满屏飘字里跳出来 */
-      ctx.shadowBlur=0; ctx.lineWidth=Math.max(2.4,_ts*0.26); ctx.strokeStyle=tt.oc;
-      ctx.strokeText(tt.t,tt.x,tt.y); ctx.shadowColor='rgba(0,0,0,.9)'; ctx.shadowBlur=9; }
+    /* 全部飘字先描一圈墨边。原来只有暴击有描边，普通伤害是纯色细字 + 模糊投影，
+       压在满屏粒子与光效上就糊成一团——描边才拉得开前后关系。 */
+    ctx.shadowBlur=0;
+    ctx.lineWidth=Math.max(2.6,_ts*0.30); ctx.lineJoin='round';
+    ctx.strokeStyle=tt.oc||'rgba(6,7,10,.94)';
+    ctx.strokeText(tt.t,tt.x,tt.y);
+    ctx.shadowColor='rgba(0,0,0,.9)'; ctx.shadowBlur=_ts>16?8:0;
     ctx.fillStyle=tt.color; ctx.fillText(tt.t,tt.x,tt.y);
   }
   ctx.shadowBlur=0; ctx.globalAlpha=1;
+  if(G.scene==='level') drawAimMark();
   /* 天候（世界坐标，独立于镜头） */
   ctx.save();
   const sa=SS.drop;
@@ -4920,7 +5674,9 @@ function render(){
   }
   // 暂停提示
   ctx.textAlign='left'; ctx.font='10.5px "Kaiti SC",KaiTi,serif'; ctx.fillStyle='#8d877c';
-  if(!TOUCHUI) ctx.fillText('Esc 暂停', 16, VH-14);
+  /* HC_MANUAL_ATK_V3：出招方式改了，HUD 常驻一行提示（老存档读过旧引导也看得到） */
+  if(TOUCHUI) ctx.fillText('按住画面出招 · 长按蓄力', 16, VH-14);
+  else ctx.fillText('左键 出招 · 按住 连发 · 长按 蓄力　·　Esc 暂停', 16, VH-14);
   // 妖王血条（墨）
   const boss=G.enemies.find(e=>e.boss);
   if(boss){
@@ -5082,7 +5838,7 @@ function render(){
     ctx.fillText(G.banner.sub,VW/2,VH*0.28+30);
     ctx.globalAlpha=1;
   }
-  } else { hubHud(p); }
+  } else { hubNight(); hubHud(p); hubGuides(p); }
   // 漏怪指引：剩 3 只以内时，屏幕边缘指向最近的妖
   if(G.scene==='level' && !G.goalDone && G.enemies.length>0 && G.enemies.length<=3){
     let ne=null, nd=1e9;
@@ -5178,48 +5934,80 @@ function stoneGrad(x0,x1){
   g.addColorStop(0,'#141920'); g.addColorStop(0.42,'#3b4450'); g.addColorStop(1,'#10151b');
   return g;
 }
-/* ① 挑战路口 —— 石牌坊 + 门内光柱 + 上升光尘 */
-function drawObjPortal(o,near,t){
-  const pu=0.5+0.5*Math.sin(t*1.7);
-  hubShadow(o,66,16,0.52);
-  hubGlow(o,92,0.10+pu*0.07,'201,162,74');
-  // 门内光柱
-  const g=ctx.createLinearGradient(0,o.y-72,0,o.y+44);
-  g.addColorStop(0,'rgba(201,162,74,0)');
-  g.addColorStop(0.5,'rgba(214,180,110,'+(0.13+pu*0.10).toFixed(3)+')');
-  g.addColorStop(1,'rgba(201,162,74,0)');
-  ctx.fillStyle=g; ctx.fillRect(o.x-38,o.y-72,76,122);
-  // 石阶路（向门内收窄）
-  ctx.fillStyle='rgba(126,132,142,.15)';
-  ctx.beginPath(); ctx.moveTo(o.x-36,o.y+40); ctx.lineTo(o.x-15,o.y-6);
-  ctx.lineTo(o.x+15,o.y-6); ctx.lineTo(o.x+36,o.y+40); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle='rgba(206,214,226,.10)'; ctx.lineWidth=1;
-  for(let i=0;i<4;i++){ const yy=o.y+12+i*9, w=23+i*4;
-    ctx.beginPath(); ctx.moveTo(o.x-w,yy); ctx.lineTo(o.x+w,yy); ctx.stroke(); }
-  // 两根石柱
-  for(const s of [-1,1]){
-    const px=o.x+s*46;
-    ctx.fillStyle='rgba(5,6,8,.45)'; ctx.beginPath(); ctx.ellipse(px,o.y+36,15,6,0,0,7); ctx.fill();
-    ctx.fillStyle=stoneGrad(px-8,px+8); ctx.fillRect(px-8,o.y-60,16,96);
-    ctx.strokeStyle=o.color; ctx.globalAlpha=near?0.9:0.5; ctx.lineWidth=1.5;
-    ctx.strokeRect(px-8,o.y-60,16,96); ctx.globalAlpha=1;
-    ctx.fillStyle='#2c343e'; ctx.fillRect(px-13,o.y+26,26,11);
-    ctx.fillRect(px-12,o.y-68,24,9);
+/* 竖向木纹（seed 决定纹理位置，纯装饰） */
+function grainAt(x0,y0,h,w,col,n,seed){
+  ctx.strokeStyle=col; ctx.lineWidth=0.8;
+  for(let i=0;i<n;i++){
+    const gx=x0+_on({x:seed,y:0},i*3.1)*w;
+    ctx.beginPath(); ctx.moveTo(gx,y0);
+    ctx.quadraticCurveTo(gx+2,y0+h*0.5,gx,y0+h); ctx.stroke();
   }
-  // 横梁 + 匾额 + 翘檐
-  ctx.fillStyle='#2c343e'; ctx.fillRect(o.x-58,o.y-82,116,13);
-  ctx.strokeStyle=o.color; ctx.globalAlpha=near?0.95:0.55; ctx.lineWidth=1.5;
-  ctx.strokeRect(o.x-58,o.y-82,116,13); ctx.globalAlpha=1;
-  ctx.strokeStyle='#3d4753'; ctx.lineWidth=4; ctx.lineCap='round';
-  ctx.beginPath(); ctx.moveTo(o.x-72,o.y-80); ctx.quadraticCurveTo(o.x-58,o.y-90,o.x-44,o.y-80); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(o.x+72,o.y-80); ctx.quadraticCurveTo(o.x+58,o.y-90,o.x+44,o.y-80); ctx.stroke();
-  const bl=ctx.createLinearGradient(0,o.y-80,0,o.y-60);
-  bl.addColorStop(0,'#4c302b'); bl.addColorStop(1,'#26171a');
-  ctx.fillStyle=bl; ctx.fillRect(o.x-31,o.y-79,62,18);
-  ctx.strokeStyle='#c9a24a'; ctx.lineWidth=1.3; ctx.strokeRect(o.x-31,o.y-79,62,18);
-  ctx.textAlign='center'; ctx.fillStyle='#e6c877'; ctx.font='700 13px "Kaiti SC",KaiTi,serif';
-  ctx.fillText('路口',o.x,o.y-64); ctx.textAlign='left';
-  hubMotes(o,7,'214,182,120',0.20,40,86);
+}
+/* ① 挑战路口 —— 星门法阵：地面三环 + 12 刻度 + 中央光柱 + 三残碑环绕 */
+function drawObjPortal(o,near,t){
+  const pu=0.5+0.5*Math.sin(t*1.5), x=o.x, y=o.y;
+  softShadow(x+4,y+46,74,20,0.48);
+  /* 法阵地面辉光（把整座门托起来，不然远看只剩两根细柱） */
+  const fg=ctx.createRadialGradient(x,y+40,2,x,y+40,74);
+  fg.addColorStop(0,'rgba(226,190,116,'+(0.13+pu*0.07+(near?0.05:0)).toFixed(3)+')');
+  fg.addColorStop(1,'rgba(226,190,116,0)');
+  ctx.fillStyle=fg; ctx.beginPath(); ctx.ellipse(x,y+40,74,26,0,0,7); ctx.fill();
+  /* 地面法阵三环 */
+  for(let k=0;k<3;k++){
+    const rx=62-k*16, ry=(62-k*16)*0.34;
+    ctx.strokeStyle='rgba(214,176,104,'+(0.48-k*0.09+pu*0.14+(near?0.12:0)).toFixed(3)+')';
+    ctx.lineWidth=k===0?2.1:1.4;
+    ctx.beginPath(); ctx.ellipse(x,y+42,rx,ry,0,0,7); ctx.stroke();
+  }
+  /* 12 刻度（随呼吸缓转） */
+  ctx.strokeStyle='rgba(238,206,140,'+(0.52+pu*0.22).toFixed(3)+')'; ctx.lineWidth=1.6;
+  for(let i=0;i<12;i++){
+    const a=t*0.22+i*Math.PI/6;
+    ctx.beginPath();
+    ctx.moveTo(x+Math.cos(a)*56, y+42+Math.sin(a)*19);
+    ctx.lineTo(x+Math.cos(a)*64, y+42+Math.sin(a)*21.8);
+    ctx.stroke();
+  }
+  /* 中央光柱 */
+  /* 光柱外晕 + 主柱芯 */
+  const hg=ctx.createLinearGradient(0,y-96,0,y+44);
+  hg.addColorStop(0,'rgba(226,190,116,0)');
+  hg.addColorStop(0.45,'rgba(226,190,116,'+(0.10+pu*0.06).toFixed(3)+')');
+  hg.addColorStop(1,'rgba(226,190,116,'+(0.20+pu*0.08).toFixed(3)+')');
+  ctx.fillStyle=hg;
+  ctx.beginPath(); ctx.moveTo(x-34,y+44); ctx.lineTo(x-16,y-96);
+  ctx.lineTo(x+16,y-96); ctx.lineTo(x+34,y+44); ctx.closePath(); ctx.fill();
+  const lg=ctx.createLinearGradient(0,y-86,0,y+42);
+  lg.addColorStop(0,'rgba(232,204,140,0)');
+  lg.addColorStop(0.40,'rgba(238,212,150,'+(0.24+pu*0.14).toFixed(3)+')');
+  lg.addColorStop(0.90,'rgba(255,242,204,'+(0.52+pu*0.18).toFixed(3)+')');
+  lg.addColorStop(1,'rgba(232,204,140,0)');
+  ctx.fillStyle=lg;
+  ctx.beginPath(); ctx.moveTo(x-18,y+42); ctx.lineTo(x-9,y-86);
+  ctx.lineTo(x+9,y-86); ctx.lineTo(x+18,y+42); ctx.closePath(); ctx.fill();
+  /* 三块残碑环绕悬浮 */
+  for(let i=0;i<3;i++){
+    const a=t*0.42+i*2.094, r=37;
+    const bx=x+Math.cos(a)*r, by=y+8+Math.sin(a)*r*0.30-Math.sin(t*0.9+i)*4;
+    const sc=0.92+0.20*Math.cos(a);
+    ctx.save(); ctx.translate(bx,by); ctx.scale(sc,sc);
+    ctx.globalAlpha=0.55+0.35*Math.max(0,Math.cos(a));
+    ctx.fillStyle=stoneGrad(-11,11);
+    ctx.beginPath(); ctx.moveTo(-10,13); ctx.lineTo(-9,-12); ctx.lineTo(-3,-17);
+    ctx.lineTo(8,-13); ctx.lineTo(10,13); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(201,162,74,.75)'; ctx.lineWidth=1.2; ctx.stroke();
+    ctx.strokeStyle='rgba(226,196,124,.55)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(-5,8); ctx.lineTo(-5,-8); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(3,6); ctx.lineTo(3,-6); ctx.stroke();
+    ctx.globalAlpha=1; ctx.restore();
+  }
+  /* 上升光粒 */
+  for(let i=0;i<10;i++){
+    const ph=(t*0.30+_on(o,i*1.7))%1, a=_on(o,i*2.9)*6.283;
+    ctx.globalAlpha=(1-ph)*0.65; ctx.fillStyle='#ffe9b8';
+    ctx.beginPath(); ctx.arc(x+Math.cos(a)*(5+ph*22), y+40-ph*126, 1.2+ph*1.4, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha=1;
 }
 /* ② 天赋石碑 —— 三支星图 + 沿线流动的光点 */
 function drawObjTalent(o,near,t){
@@ -5267,208 +6055,414 @@ function drawObjTalent(o,near,t){
   hubMotes(o,4,'150,200,235',0.16,30,68);
 }
 /* ③ 引路人 —— 提灯人：斗篷 + 纸灯笼（灯焰呼吸） */
+/* ③ 引路人 —— 灯灵：半透明人形 + 体内火星 + 头顶浮灯（会浮动） */
 function drawObjNpc(o,near,t){
-  const sway=Math.sin(t*1.1)*1.6, br=0.72+0.28*Math.sin(t*2.6);
-  hubShadow(o,26,9,0.5);
-  hubGlow(o,70,(0.10+br*0.10).toFixed(3),'227,163,180');
-  // 斗篷
-  const cg=ctx.createLinearGradient(o.x-20,0,o.x+20,0);
-  cg.addColorStop(0,'#171c23'); cg.addColorStop(0.45,'#333a46'); cg.addColorStop(1,'#12161c');
-  ctx.fillStyle=cg;
-  ctx.beginPath(); ctx.moveTo(o.x-16,o.y+34);
-  ctx.quadraticCurveTo(o.x-21+sway*0.5,o.y-6,o.x-7+sway,o.y-16);
-  ctx.lineTo(o.x+7+sway,o.y-16);
-  ctx.quadraticCurveTo(o.x+21+sway*0.5,o.y-6,o.x+16,o.y+34); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle=o.color; ctx.globalAlpha=near?0.9:0.5; ctx.lineWidth=1.5; ctx.stroke(); ctx.globalAlpha=1;
-  // 腰带
-  ctx.strokeStyle='rgba(201,162,74,.55)'; ctx.lineWidth=2.4;
-  ctx.beginPath(); ctx.moveTo(o.x-13,o.y+8); ctx.lineTo(o.x+13,o.y+8); ctx.stroke();
-  // 头 + 发
-  ctx.fillStyle='#f0dcc8'; ctx.beginPath(); ctx.arc(o.x+sway*1.2,o.y-24,9.4,0,7); ctx.fill();
-  ctx.fillStyle='#20262c'; ctx.beginPath(); ctx.arc(o.x+sway*1.2,o.y-26,10,Math.PI*1.02,Math.PI*1.98); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(o.x-11+sway*1.2,o.y-20,3.6,8,-0.3,0,7); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(o.x+11+sway*1.2,o.y-20,3.6,8,0.3,0,7); ctx.fill();
-  // 提灯的杆
-  ctx.strokeStyle='#4a3f31'; ctx.lineWidth=2;
-  ctx.beginPath(); ctx.moveTo(o.x+13,o.y-8); ctx.lineTo(o.x+24,o.y-16); ctx.stroke();
-  // 纸灯笼
-  const lx=o.x+27, ly=o.y-6+Math.sin(t*1.35)*2;
-  const lg=ctx.createRadialGradient(lx,ly,1,lx,ly,30);
-  lg.addColorStop(0,'rgba(255,214,140,'+(0.34+br*0.22).toFixed(3)+')');
-  lg.addColorStop(1,'rgba(255,180,90,0)');
-  ctx.fillStyle=lg; ctx.beginPath(); ctx.arc(lx,ly,30,0,7); ctx.fill();
-  const bg=ctx.createRadialGradient(lx-3,ly-2,1,lx,ly,11);
-  bg.addColorStop(0,'#fff3cd'); bg.addColorStop(0.55,'#e8a54a'); bg.addColorStop(1,'#b4571f');
+  const fl=Math.sin(t*1.3), br=0.62+0.38*Math.sin(t*2.1);
+  const x=o.x, y=o.y, fy=y-6+fl*3.2;
+  softShadow(x+2,y+38,30,9,0.35);
+  /* 外泛粉光 */
+  const gl=ctx.createRadialGradient(x,fy,2,x,fy,74);
+  gl.addColorStop(0,'rgba(227,163,180,'+(0.14+br*0.10+(near?0.06:0)).toFixed(3)+')');
+  gl.addColorStop(1,'rgba(227,163,180,0)');
+  ctx.fillStyle=gl; ctx.beginPath(); ctx.arc(x,fy,74,0,7); ctx.fill();
+  /* 脚下光晕 */
+  ctx.globalAlpha=0.18+br*0.12; ctx.fillStyle='#e3a3b4';
+  ctx.beginPath(); ctx.ellipse(x,y+36,30,9,0,0,7); ctx.fill(); ctx.globalAlpha=1;
+  /* 人形半透明轮廓 */
+  const bg=ctx.createLinearGradient(0,fy-34,0,y+34);
+  bg.addColorStop(0,'rgba(255,224,236,.72)');
+  bg.addColorStop(0.45,'rgba(227,163,180,.46)');
+  bg.addColorStop(1,'rgba(180,120,150,.08)');
   ctx.fillStyle=bg;
-  ctx.beginPath(); ctx.ellipse(lx,ly,8.4,10.4,0,0,7); ctx.fill();
-  ctx.strokeStyle='#8a3f18'; ctx.lineWidth=1; ctx.beginPath(); ctx.ellipse(lx,ly,8.4,10.4,0,0,7); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(lx-8,ly-3.4); ctx.lineTo(lx+8,ly-3.4);
-  ctx.moveTo(lx-6,ly+3.4); ctx.lineTo(lx+6,ly+3.4); ctx.stroke();
-  ctx.fillStyle='#5d4630'; ctx.fillRect(lx-4.6,ly-13.4,9.2,3.4); ctx.fillRect(lx-4,ly+10.2,8,3);
-  // 灯下光斑
-  ctx.globalAlpha=0.16+br*0.12; ctx.fillStyle='#ffcf88';
-  ctx.beginPath(); ctx.ellipse(lx,o.y+34,20,7,0,0,7); ctx.fill(); ctx.globalAlpha=1;
+  ctx.beginPath();
+  ctx.moveTo(x-18,y+34);
+  ctx.quadraticCurveTo(x-24,fy+8,x-9,fy-13);
+  ctx.lineTo(x+9,fy-13);
+  ctx.quadraticCurveTo(x+24,fy+8,x+18,y+34);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(255,232,242,'+(0.55+br*0.30).toFixed(3)+')'; ctx.lineWidth=1.6; ctx.stroke();
+  /* 头 */
+  ctx.fillStyle='rgba(255,232,240,'+(0.62+br*0.24).toFixed(3)+')';
+  ctx.beginPath(); ctx.arc(x,fy-22,10,0,7); ctx.fill();
+  ctx.strokeStyle='rgba(255,238,246,.62)'; ctx.lineWidth=1.4;
+  ctx.beginPath(); ctx.arc(x,fy-22,10,0,7); ctx.stroke();
+  /* 发（轮廓暗示人形） */
+  ctx.strokeStyle='rgba(255,240,248,.42)'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(x,fy-24,10,Math.PI*1.05,Math.PI*1.95); ctx.stroke();
+  /* 双臂轮廓 */
+  ctx.strokeStyle='rgba(255,232,242,.34)'; ctx.lineWidth=2.4;
+  ctx.beginPath(); ctx.moveTo(x-9,fy-6); ctx.quadraticCurveTo(x-16,fy+12,x-13,y+26); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+9,fy-6); ctx.quadraticCurveTo(x+16,fy+12,x+13,y+26); ctx.stroke();
+  /* 裙摆分叉 */
+  ctx.strokeStyle='rgba(255,232,242,.26)'; ctx.lineWidth=1.8;
+  ctx.beginPath(); ctx.moveTo(x,fy+10); ctx.lineTo(x-4,y+33); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x,fy+10); ctx.lineTo(x+4,y+33); ctx.stroke();
+  /* 体内火星 */
+  for(let i=0;i<9;i++){
+    const ph=(t*0.24+_on(o,i*2.1))%1;
+    const px=x+(_on(o,i*3.7)-0.5)*26, py=y+28-ph*64;
+    ctx.globalAlpha=(1-ph)*0.7;
+    ctx.fillStyle='#ffd8e4';
+    ctx.beginPath(); ctx.arc(px,py,1.1+_on(o,i)*1.1,0,7); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  /* 头顶浮灯 */
+  const ly=fy-48+fl*1.8;
+  const lg=ctx.createRadialGradient(x,ly,1,x,ly,26);
+  lg.addColorStop(0,'rgba(255,210,160,'+(0.30+br*0.22).toFixed(3)+')');
+  lg.addColorStop(1,'rgba(255,210,160,0)');
+  ctx.fillStyle=lg; ctx.beginPath(); ctx.arc(x,ly,26,0,7); ctx.fill();
+  ctx.fillStyle='rgba(255,240,210,.9)';
+  ctx.beginPath(); ctx.ellipse(x,ly,5.2,6.6,0,0,7); ctx.fill();
+  ctx.strokeStyle='rgba(255,200,140,.7)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.ellipse(x,ly,5.2,6.6,0,0,7); ctx.stroke();
+  ctx.fillStyle='rgba(255,235,190,.55)';
+  ctx.beginPath(); ctx.arc(x,ly,2.2,0,7); ctx.fill();
 }
-/* ④ 秘境之门 —— 双环反向旋转 + 中心漩涡 + 紫雾 */
+/* ④ 秘境之门 —— D 浑天星门：三层异倾角星环反向旋转 + 星芒核心 + 石铜底座
+   （替代原 C 空间裂隙。注意：游戏里没有 glowAt / brassGrad，光晕与铜色都内联） */
 function drawObjDaily(o,near,t){
-  hubShadow(o,40,12,0.45);
-  hubGlow(o,86,0.12+0.06*Math.sin(t*1.3),'169,127,214');
-  // 双环（分段弧，反向旋转）
-  for(let r=0;r<2;r++){
-    const rad=30-r*11, seg=6, off=t*(r?-1.1:0.85);
-    ctx.strokeStyle=o.color; ctx.globalAlpha=(r?0.45:0.75)*(near?1.2:1); ctx.lineWidth=r?2:3;
-    for(let i=0;i<seg;i++){
-      const a0=off+i*(Math.PI*2/seg), a1=a0+(Math.PI*2/seg)*0.62;
-      ctx.beginPath(); ctx.arc(o.x,o.y+4,rad,a0,a1); ctx.stroke();
+  const pu=0.5+0.5*Math.sin(t*1.9), x=o.x, y=o.y;
+  const hi=near?1:0;                       // 走近时整体提亮
+  const yy=y-42;                           // 星门中心（抬高到人物头顶之上，否则走近时星环被身体挡掉一半）
+
+  softShadow(x+2,y+44,52,15,0.46);
+  /* 外泛紫光 */
+  {
+    const gr=ctx.createRadialGradient(x,yy+4,2,x,yy+4,88);
+    gr.addColorStop(0,'rgba(176,150,230,'+(0.10+pu*0.07+hi*0.06).toFixed(3)+')');
+    gr.addColorStop(1,'rgba(176,150,230,0)');
+    ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(x,yy+4,88,0,7); ctx.fill();
+  }
+  /* 底座：石台 + 铜座 */
+  ctx.fillStyle=stoneGrad(x-34,x+34);
+  ctx.beginPath();
+  ctx.moveTo(x-34,y+40); ctx.lineTo(x-24,y+16); ctx.lineTo(x+24,y+16); ctx.lineTo(x+34,y+40);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(214,226,240,'+(0.22+hi*0.14).toFixed(3)+')'; ctx.lineWidth=1.2; ctx.stroke();
+  const bg=ctx.createLinearGradient(x-20,0,x+20,0);
+  bg.addColorStop(0,'#5a4418'); bg.addColorStop(0.42,'#c9a24a'); bg.addColorStop(1,'#4a3714');
+  ctx.fillStyle=bg; ctx.fillRect(x-20,y+8,40,8);
+  ctx.strokeStyle='rgba(0,0,0,.45)'; ctx.lineWidth=1; ctx.strokeRect(x-20,y+8,40,8);
+  /* 铜座 → 星环的能量光柱：把「悬空的环」和「落地的座」连起来，
+     否则抬高后两者之间空一大截，读作两个不相干的物件 */
+  {
+    /* 横向渐变：中间实、两边散，才像光；纯竖向渐变会读成一块灰板 */
+    const pa=(0.24+pu*0.10+hi*0.06).toFixed(3);
+    const pg=ctx.createLinearGradient(x-13,0,x+13,0);
+    pg.addColorStop(0,'rgba(206,178,255,0)');
+    pg.addColorStop(0.40,'rgba(222,202,255,'+pa+')');
+    pg.addColorStop(0.60,'rgba(222,202,255,'+pa+')');
+    pg.addColorStop(1,'rgba(206,178,255,0)');
+    ctx.fillStyle=pg;
+    ctx.fillRect(x-13, yy+16, 26, (y+8)-(yy+16));
+    ctx.strokeStyle='rgba(232,214,255,'+(0.24+pu*0.14).toFixed(3)+')'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(x-11,y+8); ctx.lineTo(x-11,yy+22); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x+11,y+8); ctx.lineTo(x+11,yy+22); ctx.stroke();
+    /* 沿柱上升的光点 */
+    for(let i=0;i<4;i++){
+      const ph=((t*0.5+i*0.25)%1);
+      ctx.globalAlpha=(1-ph)*0.75;
+      ctx.fillStyle='#e8d8ff';
+      ctx.beginPath();
+      ctx.arc(x+Math.sin(i*2.1+t)*3, (y+6)-ph*((y+6)-(yy+22)), 1.5, 0, 7);
+      ctx.fill();
     }
     ctx.globalAlpha=1;
   }
-  // 中心漩涡
-  ctx.strokeStyle='rgba(226,208,255,.75)'; ctx.lineWidth=1.6;
-  ctx.beginPath();
-  for(let i=0;i<=54;i++){
-    const k=i/54, a=t*1.5+k*9.2, rr=(1-k)*19;
-    const px=o.x+Math.cos(a)*rr, py=o.y+4+Math.sin(a)*rr*0.86;
-    if(i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+
+  /* 中心核心 */
+  const cg=ctx.createRadialGradient(x,yy,1,x,yy,20);
+  cg.addColorStop(0,'rgba(255,252,240,.94)');
+  cg.addColorStop(0.35,'rgba(226,196,124,'+(0.62+pu*0.18+hi*0.10).toFixed(3)+')');
+  cg.addColorStop(1,'rgba(169,127,214,0)');
+  ctx.fillStyle=cg; ctx.beginPath(); ctx.arc(x,yy,20,0,7); ctx.fill();
+  /* 星芒：4 长 4 短 */
+  for(let i=0;i<8;i++){
+    const a=i*0.785+t*0.10, L=i%2?9:19;
+    ctx.strokeStyle='rgba(255,246,220,'+(0.55+pu*0.35+hi*0.08).toFixed(3)+')';
+    ctx.lineWidth=i%2?1:1.8;
+    ctx.beginPath();
+    ctx.moveTo(x+Math.cos(a)*3.2, yy+Math.sin(a)*3.2);
+    ctx.lineTo(x+Math.cos(a)*L, yy+Math.sin(a)*L);
+    ctx.stroke();
   }
-  ctx.stroke();
-  ctx.fillStyle='rgba(240,232,255,.9)'; ctx.beginPath(); ctx.arc(o.x,o.y+4,2.6,0,7); ctx.fill();
-  // 逸散紫雾
-  for(let i=0;i<9;i++){
-    const ph=(t*0.19+_on(o,i*2.7))%1;
-    const a=_on(o,i*1.3)*6.283;
-    ctx.globalAlpha=(1-ph)*0.30;
-    ctx.fillStyle='#bda3e0';
-    ctx.beginPath(); ctx.arc(o.x+Math.cos(a)*(20+ph*44), o.y+4+Math.sin(a)*(16+ph*34)-ph*10, 2.6+ph*3.4, 0, 7); ctx.fill();
+  /* 三层星环：不同倾角，反向旋转；前半亮后半暗做出「环穿过中心」的体积 */
+  const rings=[[58,15,0.16,0.55,1.6],[46,19,-0.38,-0.85,1.4],[35,25,0.62,1.15,1.2]];
+  for(let r=0;r<rings.length;r++){
+    const rx=rings[r][0], ry=rings[r][1], inc=rings[r][2], sp=rings[r][3], lw=rings[r][4];
+    const rot=t*sp+r*1.1;
+    ctx.save(); ctx.translate(x,yy); ctx.rotate(inc);
+    for(let half=0;half<2;half++){
+      ctx.beginPath();
+      ctx.ellipse(0,0,rx,ry,0, half?0:Math.PI, half?Math.PI:Math.PI*2);
+      ctx.strokeStyle='rgba(198,170,240,'+(half?(0.72+hi*0.10):(0.34+hi*0.10)).toFixed(3)+')';
+      ctx.lineWidth=lw; ctx.stroke();
+    }
+    for(let i=0;i<10;i++){
+      const a=rot+i*0.6283185;
+      const px=Math.cos(a)*rx, py=Math.sin(a)*ry;
+      const front=Math.sin(a)>0;
+      ctx.fillStyle=front?'rgba(236,222,255,.95)':'rgba(150,124,200,.45)';
+      ctx.beginPath(); ctx.arc(px,py,front?1.7:1.2,0,7); ctx.fill();
+    }
+    /* 环上的金珠（只在前半可见） */
+    const ga=rot+2.2;
+    const gx=Math.cos(ga)*rx, gy=Math.sin(ga)*ry;
+    if(Math.sin(ga)>0){
+      ctx.fillStyle='#e6c877';
+      ctx.shadowColor='#c9a24a'; ctx.shadowBlur=9;
+      ctx.beginPath(); ctx.arc(gx,gy,2.4,0,7); ctx.fill();
+      ctx.shadowBlur=0;
+    }
+    ctx.restore();
+  }
+  /* 悬浮星珠 */
+  for(let i=0;i<3;i++){
+    const a=t*0.55+i*2.094, rr=64+Math.sin(t*0.9+i)*3;
+    ctx.globalAlpha=0.55+0.35*Math.sin(t*1.6+i);
+    ctx.fillStyle='#dcd0ff';
+    ctx.beginPath(); ctx.arc(x+Math.cos(a)*rr, yy+Math.sin(a)*rr*0.42, 1.6,0,7); ctx.fill();
   }
   ctx.globalAlpha=1;
+  /* 地面光斑 */
+  ctx.save(); ctx.translate(x,y+38); ctx.scale(1,0.22);
+  const fg=ctx.createRadialGradient(0,0,1,0,0,44);
+  fg.addColorStop(0,'rgba(200,170,255,'+(0.09+pu*0.06).toFixed(3)+')');
+  fg.addColorStop(1,'rgba(200,170,255,0)');
+  ctx.fillStyle=fg; ctx.beginPath(); ctx.arc(0,0,44,0,7); ctx.fill();
+  ctx.restore();
 }
-/* ⑤ 商铺柜台 —— 木柜台 + 货架陶罐 + 布幌 + 檐下灯笼 */
+/* ⑤ 商铺柜台 —— 木柜台 + 货架 + 算盘 + 布幌 + 檐下灯笼 */
 function drawObjShop(o,near,t){
-  hubShadow(o,40,12,0.5);
-  hubGlow(o,66,0.09,'201,162,74');
-  // 后架 + 货
-  ctx.fillStyle='#141a20'; ctx.fillRect(o.x-32,o.y-40,64,44);
-  ctx.strokeStyle='rgba(201,162,74,.4)'; ctx.lineWidth=1.4; ctx.strokeRect(o.x-32,o.y-40,64,44);
+  const sw=Math.sin(t*1.6)*3.4, x=o.x, y=o.y;
+  softShadow(x+4,y+40,50,14,0.5);
+  const g0=ctx.createRadialGradient(x,y-2,2,x,y-2,68);
+  g0.addColorStop(0,'rgba(201,162,74,0.09)'); g0.addColorStop(1,'rgba(201,162,74,0)');
+  ctx.fillStyle=g0; ctx.beginPath(); ctx.arc(x,y-2,68,0,7); ctx.fill();
+  /* 后架 */
+  ctx.fillStyle='#141a20'; ctx.fillRect(x-32,y-42,64,44);
+  ctx.strokeStyle='rgba(201,162,74,.42)'; ctx.lineWidth=1.4; ctx.strokeRect(x-32,y-42,64,44);
   ctx.strokeStyle='rgba(180,174,161,.3)'; ctx.lineWidth=1.2;
-  ctx.beginPath(); ctx.moveTo(o.x-32,o.y-20); ctx.lineTo(o.x+32,o.y-20); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x-32,y-20); ctx.lineTo(x+32,y-20); ctx.stroke();
   for(let i=0;i<4;i++){
-    const bx=o.x-26+i*15, col=['#7d6a54','#5d6a72','#6d5a52','#4f5a52'][i%4];
+    const bx=x-26+i*15, col=['#7d6a54','#5d6a72','#6d5a52','#4f5a52'][i%4];
     ctx.fillStyle=col;
-    if(i%2){ ctx.beginPath(); ctx.ellipse(bx+3,o.y-28,4.4,6,0,0,7); ctx.fill(); }
-    else ctx.fillRect(bx,o.y-34,7,14);
+    if(i%2){ ctx.beginPath(); ctx.ellipse(bx+3,y-30,4.4,6,0,0,7); ctx.fill(); }
+    else ctx.fillRect(bx,y-36,7,14);
   }
-  // 柜台
-  ctx.fillStyle=woodGrad(o.x-38,o.x+38); ctx.fillRect(o.x-38,o.y-2,76,36);
-  ctx.strokeStyle='rgba(201,162,74,.5)'; ctx.lineWidth=1.4; ctx.strokeRect(o.x-38,o.y-2,76,36);
+  for(let i=0;i<5;i++){
+    const bx=x-27+i*13;
+    ctx.fillStyle=['#6a5a66','#4f5f55','#726353','#5c6a72','#7d6a54'][i];
+    ctx.fillRect(bx,y-16,6,12);
+  }
+  /* 柜台 */
+  ctx.fillStyle=woodGrad(x-38,x+38); ctx.fillRect(x-38,y-2,76,34);
+  ctx.strokeStyle='rgba(201,162,74,'+(near?0.85:0.5)+')'; ctx.lineWidth=1.4; ctx.strokeRect(x-38,y-2,76,34);
   ctx.strokeStyle='rgba(0,0,0,.5)'; ctx.lineWidth=1;
-  ctx.beginPath(); ctx.moveTo(o.x-38,o.y+7); ctx.lineTo(o.x+38,o.y+7); ctx.stroke();
-  // 台上货：小盒 + 卷轴
-  ctx.fillStyle='#6a5a44'; ctx.fillRect(o.x-24,o.y-9,15,10);
-  ctx.strokeStyle='rgba(0,0,0,.4)'; ctx.strokeRect(o.x-24,o.y-9,15,10);
-  ctx.fillStyle='#7d6a54'; ctx.beginPath(); ctx.ellipse(o.x+5,o.y-4,6,4.6,0,0,7); ctx.fill();
-  ctx.fillStyle='#cfc3a6'; ctx.fillRect(o.x+16,o.y-11,4,12); ctx.fillRect(o.x+22,o.y-11,4,12);
-  // 布幌（随风摆）
-  const sw=Math.sin(t*1.6)*3.4;
-  ctx.strokeStyle='#4a3f31'; ctx.lineWidth=2;
-  ctx.beginPath(); ctx.moveTo(o.x+40,o.y-52); ctx.lineTo(o.x+52,o.y-56); ctx.stroke();
-  ctx.fillStyle='#8c3a2e';
-  ctx.beginPath(); ctx.moveTo(o.x+44,o.y-56);
-  ctx.quadraticCurveTo(o.x+52+sw,o.y-44,o.x+46+sw,o.y-26);
-  ctx.lineTo(o.x+62+sw,o.y-26);
-  ctx.quadraticCurveTo(o.x+66+sw,o.y-44,o.x+58,o.y-56); ctx.closePath(); ctx.fill();
-  ctx.fillStyle='#e6c877'; ctx.font='700 9px "Kaiti SC",KaiTi,serif'; ctx.textAlign='center';
-  ctx.fillText('货',o.x+54+sw,o.y-38); ctx.textAlign='left';
-  // 檐灯
-  const ly=o.y-56+Math.sin(t*1.3)*1.6;
-  ctx.fillStyle='#5d4630'; ctx.fillRect(o.x-46,o.y-60,16,3);
-  const lg2=ctx.createRadialGradient(o.x-38,ly+6,1,o.x-38,ly+6,22);
-  lg2.addColorStop(0,'rgba(255,206,130,.40)'); lg2.addColorStop(1,'rgba(255,180,90,0)');
-  ctx.fillStyle=lg2; ctx.beginPath(); ctx.arc(o.x-38,ly+6,22,0,7); ctx.fill();
-  const bg2=ctx.createRadialGradient(o.x-40,ly+4,1,o.x-38,ly+6,8);
-  bg2.addColorStop(0,'#fff0c8'); bg2.addColorStop(1,'#b4571f');
-  ctx.fillStyle=bg2; ctx.beginPath(); ctx.ellipse(o.x-38,ly+6,6,7.4,0,0,7); ctx.fill();
-}
-/* ⑥ 衣冠架 —— 挂衣的横杆 + 两件袍服 + 木人桩 */
-function drawObjGear(o,near,t){
-  hubShadow(o,38,12,0.5);
-  hubGlow(o,64,0.08,'180,174,161');
-  ctx.fillStyle='#2b333d'; ctx.fillRect(o.x-30,o.y+30,60,9);
-  ctx.strokeStyle='rgba(214,226,240,.20)'; ctx.lineWidth=1.2; ctx.strokeRect(o.x-30,o.y+30,60,9);
-  ctx.fillStyle=woodGrad(o.x-4,o.x+4); ctx.fillRect(o.x-3.8,o.y-44,7.6,76);
-  ctx.fillStyle='#3a3026'; ctx.fillRect(o.x-40,o.y-46,80,7);
-  ctx.strokeStyle='rgba(201,162,74,.42)'; ctx.lineWidth=1.3; ctx.strokeRect(o.x-40,o.y-46,80,7);
-  ctx.strokeStyle='rgba(201,162,74,.5)'; ctx.lineWidth=1.6;
-  for(const s of [-1,1]){ ctx.beginPath(); ctx.arc(o.x+s*22,o.y-43,4,Math.PI,0); ctx.stroke(); }
-  /* 两件袍：领口 V + 袖 + 衣襟 + 腰带 + 下摆 */
-  for(const s of [-1,1]){
-    const sw=Math.sin(t*1.15+s*1.4)*3.0, cx=o.x+s*22, top=o.y-36;
-    const pg=ctx.createLinearGradient(cx-14,0,cx+14,0);
-    if(s<0){ pg.addColorStop(0,'#1b232b'); pg.addColorStop(0.42,'#5f8296'); pg.addColorStop(1,'#141b21'); }
-    else   { pg.addColorStop(0,'#241d26'); pg.addColorStop(0.42,'#7d6180'); pg.addColorStop(1,'#171218'); }
-    ctx.fillStyle=pg;
-    ctx.beginPath();
-    ctx.moveTo(cx-5,top);
-    ctx.lineTo(cx-14,top+12);
-    ctx.quadraticCurveTo(cx-17+sw*0.4,o.y-4,cx-13+sw,o.y+22);
-    ctx.quadraticCurveTo(cx,o.y+27,cx+13+sw,o.y+22);
-    ctx.quadraticCurveTo(cx+17+sw*0.4,o.y-4,cx+14,top+12);
-    ctx.lineTo(cx+5,top); ctx.closePath(); ctx.fill();
-    ctx.strokeStyle='rgba(214,226,240,.34)'; ctx.lineWidth=1.2; ctx.stroke();
-    ctx.strokeStyle='rgba(10,14,18,.8)'; ctx.lineWidth=1.6;
-    ctx.beginPath(); ctx.moveTo(cx-5,top+1); ctx.lineTo(cx,top+9); ctx.lineTo(cx+5,top+1); ctx.stroke();
-    ctx.strokeStyle='rgba(214,226,240,.22)'; ctx.lineWidth=1;
-    ctx.beginPath(); ctx.moveTo(cx-4,top+6);
-    ctx.quadraticCurveTo(cx-1+sw*0.5,o.y-6,cx+sw,o.y+20); ctx.stroke();
-    ctx.strokeStyle='rgba(201,162,74,.62)'; ctx.lineWidth=2.2;
-    ctx.beginPath(); ctx.moveTo(cx-11+sw*0.5,o.y+7); ctx.lineTo(cx+11+sw*0.5,o.y+7); ctx.stroke();
-    ctx.fillStyle='rgba(6,9,13,.42)';
-    ctx.beginPath(); ctx.moveTo(cx-12+sw,o.y+16);
-    ctx.quadraticCurveTo(cx,o.y+20,cx+12+sw,o.y+16);
-    ctx.quadraticCurveTo(cx,o.y+28,cx-12+sw,o.y+16); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x-38,y+7); ctx.lineTo(x+38,y+7); ctx.stroke();
+  grainAt(x-38,y+8,26,76,'rgba(0,0,0,.18)',5,o.x*0.31+o.y*0.17);
+  /* 算盘 */
+  ctx.fillStyle='#3a3026'; ctx.fillRect(x-30,y-8,24,9);
+  ctx.strokeStyle='rgba(201,162,74,.4)'; ctx.lineWidth=0.9; ctx.strokeRect(x-30,y-8,24,9);
+  for(let i=0;i<7;i++){
+    ctx.fillStyle='rgba(230,220,200,.65)';
+    ctx.beginPath(); ctx.arc(x-28+i*3.4,y-5.6,1.1,0,7); ctx.fill();
   }
-  /* 木人桩（右下角点缀） */
-  const mx=o.x+52;
-  ctx.fillStyle='#2b333d'; ctx.beginPath(); ctx.ellipse(mx,o.y+34,11,5,0,0,7); ctx.fill();
-  ctx.fillStyle=woodGrad(mx-6,mx+6); ctx.fillRect(mx-5,o.y-4,10,38);
-  ctx.fillStyle='#3d4753'; ctx.fillRect(mx-12,o.y-4,24,7);
-  ctx.beginPath(); ctx.arc(mx,o.y-16,6.4,0,7); ctx.fill();
-  ctx.strokeStyle='rgba(214,226,240,.22)'; ctx.lineWidth=1.1;
-  ctx.beginPath(); ctx.arc(mx,o.y-16,6.4,0,7); ctx.stroke();
+  /* 卷轴 */
+  ctx.fillStyle='#cfc3a6'; ctx.fillRect(x+12,y-11,4,11); ctx.fillRect(x+18,y-11,4,11);
+  ctx.fillStyle='#8c3a2e'; ctx.fillRect(x+11,y-12,6,2.4);
+  /* 布幌（随风摆） */
+  ctx.strokeStyle='#4a3f31'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(x+40,y-52); ctx.lineTo(x+52,y-56); ctx.stroke();
+  ctx.fillStyle='#8c3a2e';
+  ctx.beginPath(); ctx.moveTo(x+44,y-56);
+  ctx.quadraticCurveTo(x+52+sw,y-44,x+46+sw,y-26);
+  ctx.lineTo(x+62+sw,y-26);
+  ctx.quadraticCurveTo(x+66+sw,y-44,x+58,y-56); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(0,0,0,.35)'; ctx.lineWidth=1; ctx.stroke();
+  ctx.fillStyle='#e6c877'; ctx.font='700 10px "Kaiti SC",KaiTi,serif'; ctx.textAlign='center';
+  ctx.fillText('货',x+54+sw,y-38); ctx.textAlign='left';
+  /* 檐灯 */
+  const ly=y-56+Math.sin(t*1.3)*1.6;
+  ctx.fillStyle='#5d4630'; ctx.fillRect(x-46,y-60,16,3);
+  const lg2=ctx.createRadialGradient(x-38,ly+6,1,x-38,ly+6,22);
+  lg2.addColorStop(0,'rgba(255,206,130,.40)'); lg2.addColorStop(1,'rgba(255,180,90,0)');
+  ctx.fillStyle=lg2; ctx.beginPath(); ctx.arc(x-38,ly+6,22,0,7); ctx.fill();
+  const bg2=ctx.createRadialGradient(x-40,ly+4,1,x-38,ly+6,8);
+  bg2.addColorStop(0,'#fff0c8'); bg2.addColorStop(1,'#b4571f');
+  ctx.fillStyle=bg2; ctx.beginPath(); ctx.ellipse(x-38,ly+6,6,7.4,0,0,7); ctx.fill();
+  ctx.strokeStyle='rgba(140,63,24,.7)'; ctx.lineWidth=0.9;
+  ctx.beginPath(); ctx.ellipse(x-38,ly+6,6,7.4,0,0,7); ctx.stroke();
 }
-/* ⑦ 存档书架 —— 三层书格 + 发光存档卷 + 砚台毛笔 */
+/* ⑥ 衣冠架 —— 双柱立架挂两件袍服（朱砂 / 石青）+ 木人桩 */
+/* 袍服：衣身（收腰外扩）+ 两只梯形宽袖 + 交领 + 腰带 + 褶 */
+function robeAt(cx,top,t,ph,cols){
+  const sw=Math.sin(t*1.15+ph)*1.9;
+  const H=66, BW=9.4, SW=16.0;
+  /* —— 两袖：从肩点向外斜下、末端外张的宽袖 —— */
+  for(const s of [-1,1]){
+    const g=ctx.createLinearGradient(cx+s*BW,0,cx+s*(SW+3),0);
+    g.addColorStop(0,cols[1]); g.addColorStop(0.52,cols[1]); g.addColorStop(0.82,cols[0]); g.addColorStop(1,cols[2]);
+    ctx.fillStyle=g;
+    ctx.beginPath();
+    ctx.moveTo(cx+s*(BW-0.6), top+3.4);
+    ctx.quadraticCurveTo(cx+s*(SW-2.4), top+5.4, cx+s*(SW-0.6)+sw*0.3, top+13);
+    ctx.quadraticCurveTo(cx+s*(SW+2.0)+sw*0.6, top+24, cx+s*(SW+3.0)+sw, top+32);
+    ctx.quadraticCurveTo(cx+s*(SW+0.4)+sw, top+38.4, cx+s*(BW+3.0)+sw*0.35, top+33.4);
+    ctx.quadraticCurveTo(cx+s*(BW+1.6), top+21, cx+s*(BW-0.2), top+7);
+    ctx.closePath(); ctx.fill();
+    /* 袖口翻边 */
+    ctx.strokeStyle='rgba(232,220,196,.30)'; ctx.lineWidth=1.4;
+    ctx.beginPath();
+    ctx.moveTo(cx+s*(SW+3.0)+sw, top+32);
+    ctx.quadraticCurveTo(cx+s*(SW+0.4)+sw, top+38.4, cx+s*(BW+3.0)+sw*0.35, top+33.4);
+    ctx.stroke();
+    /* 袖内侧压暗，把袖与衣身分开 */
+    ctx.strokeStyle='rgba(6,4,4,.6)'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(cx+s*(BW+0.2), top+6.4);
+    ctx.quadraticCurveTo(cx+s*(BW+2.6), top+20, cx+s*(BW+3.4)+sw*0.3, top+32.2);
+    ctx.stroke();
+    /* 袖褶 */
+    ctx.strokeStyle='rgba(255,246,230,.09)'; ctx.lineWidth=1;
+    ctx.beginPath(); ctx.moveTo(cx+s*(SW-3.4), top+12);
+    ctx.quadraticCurveTo(cx+s*(SW-1.0)+sw*0.4, top+23, cx+s*(SW+0.2)+sw*0.8, top+31.4);
+    ctx.stroke();
+  }
+  /* 肩线 */
+  for(const s of [-1,1]){
+    ctx.strokeStyle='rgba(232,220,196,.26)'; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.moveTo(cx+s*4.6,top+1.6);
+    ctx.quadraticCurveTo(cx+s*9,top+2.4,cx+s*(BW+2.2),top+5.6); ctx.stroke();
+  }
+  /* —— 衣身 —— */
+  const bg=ctx.createLinearGradient(cx-BW-4,0,cx+BW+4,0);
+  bg.addColorStop(0,cols[2]); bg.addColorStop(0.30,cols[1]); bg.addColorStop(0.62,cols[1]); bg.addColorStop(1,cols[0]);
+  ctx.fillStyle=bg;
+  ctx.beginPath();
+  ctx.moveTo(cx-BW,top+3);
+  ctx.quadraticCurveTo(cx-BW-2,top+22,cx-BW+0.4,top+38);
+  ctx.quadraticCurveTo(cx-BW-1.8+sw*0.5,top+52,cx-BW-3.8+sw,top+H);
+  ctx.quadraticCurveTo(cx+sw,top+H+3.4,cx+BW+3.8+sw,top+H);
+  ctx.quadraticCurveTo(cx+BW+1.8+sw*0.5,top+52,cx+BW-0.4,top+38);
+  ctx.quadraticCurveTo(cx+BW+2,top+22,cx+BW,top+3);
+  ctx.lineTo(cx+4.4,top+0.6);
+  ctx.quadraticCurveTo(cx,top+3.2,cx-4.4,top+0.6);
+  ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(255,246,230,.15)'; ctx.lineWidth=1.05; ctx.stroke();
+  /* 交领右衽 */
+  ctx.strokeStyle='rgba(232,220,196,.30)'; ctx.lineWidth=3.2; ctx.lineJoin='round';
+  ctx.beginPath(); ctx.moveTo(cx-4.4,top+1.2); ctx.lineTo(cx+0.6,top+13.5); ctx.lineTo(cx+4.4,top+1.2); ctx.stroke();
+  ctx.strokeStyle='rgba(10,7,7,.92)'; ctx.lineWidth=1.8;
+  ctx.beginPath(); ctx.moveTo(cx-4.4,top+1.2); ctx.lineTo(cx+0.6,top+13.5); ctx.lineTo(cx+4.4,top+1.2); ctx.stroke();
+  ctx.strokeStyle='rgba(201,162,74,.5)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(cx-4.8,top+2.2); ctx.lineTo(cx+0.6,top+14.2); ctx.lineTo(cx+4.8,top+2.2); ctx.stroke();
+  ctx.lineJoin='miter';
+  /* 衣襟 */
+  ctx.strokeStyle='rgba(255,246,230,.12)'; ctx.lineWidth=1;
+  ctx.beginPath(); ctx.moveTo(cx+0.6,top+13.5);
+  ctx.quadraticCurveTo(cx+3.2+sw*0.3,top+27,cx+BW-1.2+sw*0.5,top+38); ctx.stroke();
+  /* 腰带 + 玉扣 */
+  const by=top+33;
+  ctx.fillStyle='rgba(201,162,74,.5)';
+  ctx.fillRect(cx-BW+0.4+sw*0.25,by,2*BW-0.8,3.4);
+  ctx.fillStyle='rgba(255,240,200,.22)';
+  ctx.fillRect(cx-BW+0.4+sw*0.25,by,2*BW-0.8,1.1);
+  ctx.fillStyle='rgba(140,190,170,.55)';
+  ctx.beginPath(); ctx.arc(cx+sw*0.3,by+1.7,1.9,0,7); ctx.fill();
+  /* 飘带 */
+  ctx.strokeStyle='rgba(201,162,74,.42)'; ctx.lineWidth=1.5;
+  ctx.beginPath(); ctx.moveTo(cx+1.4,by+3.6);
+  ctx.quadraticCurveTo(cx+3.4+sw,top+49,cx+2.2+sw,top+58); ctx.stroke();
+  /* 下摆褶 + 暗部 */
+  ctx.strokeStyle='rgba(8,6,6,.26)'; ctx.lineWidth=1;
+  for(const dx of [-3.6,0.2,3.8]){
+    ctx.beginPath(); ctx.moveTo(cx+dx,top+41);
+    ctx.quadraticCurveTo(cx+dx+sw*0.6,top+56,cx+dx*1.6+sw,top+H-1.5); ctx.stroke();
+  }
+  ctx.fillStyle='rgba(6,9,13,.32)';
+  ctx.beginPath();
+  ctx.moveTo(cx-BW-3+sw,top+H-3);
+  ctx.quadraticCurveTo(cx+sw,top+H+0.2,cx+BW+3+sw,top+H-3);
+  ctx.quadraticCurveTo(cx+sw,top+H+3.4,cx-BW-3+sw,top+H-3);
+  ctx.closePath(); ctx.fill();
+}
+function drawObjGear(o,near,t){
+  hubShadow(o,46,13,0.55);
+  hubGlow(o,64,0.08,'201,162,74');
+  /* 石台 */
+  ctx.fillStyle='#242c35'; ctx.fillRect(o.x-42,o.y+28,84,10);
+  ctx.strokeStyle='rgba(214,226,240,.16)'; ctx.lineWidth=1.2; ctx.strokeRect(o.x-42,o.y+28,84,10);
+  /* 双立柱（外移到袍子两侧，露出架子轮廓） */
+  for(const s of [-1,1]){
+    ctx.fillStyle=woodGrad(o.x+s*44-3,o.x+s*44+3);
+    ctx.fillRect(o.x+s*44-2.9,o.y-47,5.8,76);
+    ctx.fillStyle='rgba(201,162,74,.26)'; ctx.fillRect(o.x+s*44-2.9,o.y-47,1.2,76);
+    /* 柱脚 */
+    ctx.fillStyle='#2b333d'; ctx.fillRect(o.x+s*44-5,o.y+24,10,4);
+  }
+  /* 顶横梁 */
+  ctx.fillStyle=woodGrad(o.x-56,o.x+56); ctx.fillRect(o.x-56,o.y-54,112,6.6);
+  ctx.strokeStyle='rgba(201,162,74,.42)'; ctx.lineWidth=1.2; ctx.strokeRect(o.x-56,o.y-54,112,6.6);
+  /* 梁端云头 + 挂环 */
+  for(const s of [-1,1]){
+    ctx.strokeStyle='rgba(201,162,74,.45)'; ctx.lineWidth=2; ctx.lineCap='round';
+    ctx.beginPath(); ctx.moveTo(o.x+s*56,o.y-51);
+    ctx.quadraticCurveTo(o.x+s*61,o.y-53,o.x+s*59,o.y-47); ctx.stroke();
+    ctx.lineCap='butt';
+    ctx.strokeStyle='rgba(201,162,74,.55)'; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(o.x+s*22,o.y-47,3,Math.PI*1.02,Math.PI*2.08); ctx.stroke();
+    /* 挂钩（把袍吊在梁上） */
+    ctx.strokeStyle='rgba(201,162,74,.40)'; ctx.lineWidth=1.3;
+    ctx.beginPath(); ctx.moveTo(o.x+s*22,o.y-44); ctx.lineTo(o.x+s*22,o.y-47.5); ctx.stroke();
+  }
+  /* 两件袍：朱砂 / 石青 */
+  robeAt(o.x-22,o.y-43,t,0.0,['#4a1410','#a8362a','#280a07']);
+  robeAt(o.x+22,o.y-43,t,1.7,['#0c2632','#2c6478','#07161c']);
+}
+
+/* ⑦ 存档书架 —— 三层书 + 柜顶雕花 + 发光存档卷 + 砚台 */
 function drawObjSave(o,near,t){
-  hubShadow(o,38,12,0.5);
-  hubGlow(o,60,0.08+0.04*Math.sin(t*1.2),'127,176,214');
-  ctx.fillStyle=woodGrad(o.x-36,o.x+36); ctx.fillRect(o.x-36,o.y-44,72,80);
-  ctx.strokeStyle=o.color; ctx.globalAlpha=near?0.85:0.45; ctx.lineWidth=1.6;
-  ctx.strokeRect(o.x-36,o.y-44,72,80); ctx.globalAlpha=1;
-  ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.lineWidth=1.4;
+  const pulse=0.5+0.5*Math.sin(t*2.2), x=o.x, y=o.y;
+  softShadow(x+4,y+38,46,13,0.5);
+  const g1=ctx.createRadialGradient(x,y-4,2,x,y-4,60);
+  g1.addColorStop(0,'rgba(127,176,214,'+(0.08+0.04*Math.sin(t*1.2)+(near?0.04:0)).toFixed(3)+')');
+  g1.addColorStop(1,'rgba(127,176,214,0)');
+  ctx.fillStyle=g1; ctx.beginPath(); ctx.arc(x,y-4,60,0,7); ctx.fill();
+  ctx.fillStyle=woodGrad(x-36,x+36); ctx.fillRect(x-36,y-46,72,80);
+  ctx.strokeStyle='rgba(127,176,214,'+(near?0.85:0.45)+')'; ctx.lineWidth=1.6; ctx.strokeRect(x-36,y-46,72,80);
+  /* 柜顶雕花 */
+  ctx.strokeStyle='rgba(201,162,74,.35)'; ctx.lineWidth=1.2;
+  ctx.beginPath(); ctx.moveTo(x-30,y-50);
+  ctx.quadraticCurveTo(x-15,y-56,x,y-50);
+  ctx.quadraticCurveTo(x+15,y-56,x+30,y-50); ctx.stroke();
   for(let i=0;i<3;i++){
-    const sy=o.y-18+i*21;
-    ctx.beginPath(); ctx.moveTo(o.x-36,sy); ctx.lineTo(o.x+36,sy); ctx.stroke();
+    const sy=y-18+i*21;
+    ctx.fillStyle='rgba(0,0,0,.5)'; ctx.fillRect(x-36,sy-1.6,72,3.2);
+    ctx.fillStyle='rgba(201,162,74,.28)'; ctx.fillRect(x-36,sy+1.2,72,1);
     for(let b=0;b<7;b++){
-      const bx=o.x-31+b*9.4, hgt=11+_on(o,i*7+b)*7;
+      const bx=x-31+b*9.4, hgt=11+_on(o,i*7+b)*7;
       const cols=['#5c6a72','#7d6a54','#6a5a66','#4f5f55','#726353'];
       ctx.fillStyle=cols[(i*7+b)%cols.length];
       ctx.fillRect(bx,sy-hgt,7,hgt);
       ctx.fillStyle='rgba(0,0,0,.28)'; ctx.fillRect(bx+5.4,sy-hgt,1.6,hgt);
+      ctx.fillStyle='rgba(201,162,74,.30)'; ctx.fillRect(bx+1.4,sy-hgt+2,4.2,0.9);
     }
   }
-  /* 发光存档卷轴（第二层中间） */
-  const gy=o.y-39, pulse=0.5+0.5*Math.sin(t*2.2);
+  /* 发光存档卷轴 */
+  const gy=y-40;
   ctx.fillStyle='rgba(255,240,200,'+(0.16+pulse*0.18).toFixed(3)+')';
-  ctx.beginPath(); ctx.arc(o.x+14,gy+5,17,0,7); ctx.fill();
-  ctx.fillStyle='#e8dcae'; ctx.fillRect(o.x+9,gy,11,11);
-  ctx.strokeStyle='#c9a24a'; ctx.lineWidth=1.2; ctx.strokeRect(o.x+9,gy,11,11);
-  ctx.fillStyle='#8c3a2e'; ctx.fillRect(o.x+11,gy+2,7,7);
-  // 砚台 + 笔（台面上）
-  ctx.fillStyle='#2b333d'; ctx.beginPath(); ctx.ellipse(o.x-22,o.y+30,11,5,0,0,7); ctx.fill();
-  ctx.fillStyle='#0e1216'; ctx.beginPath(); ctx.ellipse(o.x-22,o.y+29,7.6,3.2,0,0,7); ctx.fill();
+  ctx.beginPath(); ctx.arc(x+14,gy+5,17,0,7); ctx.fill();
+  ctx.fillStyle='#e8dcae'; ctx.fillRect(x+9,gy,11,11);
+  ctx.strokeStyle='#c9a24a'; ctx.lineWidth=1.2; ctx.strokeRect(x+9,gy,11,11);
+  ctx.fillStyle='#8c3a2e'; ctx.fillRect(x+11,gy+2,7,7);
+  /* 砚台 + 笔 */
+  ctx.fillStyle='#2b333d'; ctx.beginPath(); ctx.ellipse(x-22,y+30,11,5,0,0,7); ctx.fill();
+  ctx.fillStyle='#0e1216'; ctx.beginPath(); ctx.ellipse(x-22,y+29,7.6,3.2,0,0,7); ctx.fill();
   ctx.strokeStyle='#4a3f31'; ctx.lineWidth=2;
-  ctx.beginPath(); ctx.moveTo(o.x-6,o.y+34); ctx.lineTo(o.x+6,o.y+24); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x-6,y+34); ctx.lineTo(x+6,y+24); ctx.stroke();
   ctx.strokeStyle='#d6ccb4'; ctx.lineWidth=1.4;
-  ctx.beginPath(); ctx.moveTo(o.x+6,o.y+24); ctx.lineTo(o.x+9,o.y+21); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x+6,y+24); ctx.lineTo(x+9,y+21); ctx.stroke();
 }
 /* ⑧ 战绩碑 —— 云纹碑额 + 刻痕（随战绩增长）+ 朱砂印 */
 function drawObjStats(o,near,t){
@@ -5622,59 +6616,62 @@ function drawAltar(){
   ctx.restore();
 }
 /* 测试路口：半塌的旧石门，门上铁锁，门缝透出冷光 */
+/* ⑨ 测试路口 —— 石拱门：8 块楔形拱石 + 门内冷光 + 拱心石 */
 function drawObjTestGate(o,near,t){
-  const pu=0.5+0.5*Math.sin(t*1.8);
-  hubShadow(o,66,16,0.52);
-  hubGlow(o,90,0.07+pu*0.05,'132,146,172');
-  /* 门洞 */
-  const g=ctx.createLinearGradient(0,o.y-78,0,o.y+44);
-  g.addColorStop(0,'rgba(14,16,22,0.20)');
-  g.addColorStop(0.55,'rgba(16,19,26,'+(0.62+pu*0.08).toFixed(3)+')');
-  g.addColorStop(1,'rgba(8,9,13,0.92)');
-  ctx.fillStyle=g;
+  const pu=0.5+0.5*Math.sin(t*1.6), x=o.x, y=o.y;
+  softShadow(x+2,y+42,48,13,0.5);
+  const g0=ctx.createRadialGradient(x,y-2,2,x,y-2,60);
+  g0.addColorStop(0,'rgba(132,146,172,'+(0.06+pu*0.05+(near?0.05:0)).toFixed(3)+')');
+  g0.addColorStop(1,'rgba(132,146,172,0)');
+  ctx.fillStyle=g0; ctx.beginPath(); ctx.arc(x,y-2,60,0,7); ctx.fill();
+  /* 门洞（底在 y+42） */
+  ctx.fillStyle='#070a0d';
   ctx.beginPath();
-  ctx.moveTo(o.x-38,o.y+44); ctx.lineTo(o.x-38,o.y-24);
-  ctx.quadraticCurveTo(o.x,o.y-72,o.x+38,o.y-24);
-  ctx.lineTo(o.x+38,o.y+44); ctx.closePath(); ctx.fill();
-  /* 门缝冷光（上下渐隐） */
-  const lg=ctx.createLinearGradient(0,o.y-64,0,o.y+44);
+  ctx.moveTo(x-32,y+42); ctx.lineTo(x-32,y-6);
+  ctx.quadraticCurveTo(x,y-56,x+32,y-6);
+  ctx.lineTo(x+32,y+42); ctx.closePath(); ctx.fill();
+  /* 门内冷光 */
+  const lg=ctx.createLinearGradient(0,y-46,0,y+40);
   lg.addColorStop(0,'rgba(150,175,215,0)');
-  lg.addColorStop(0.55,'rgba(150,175,215,'+(0.13+pu*0.10).toFixed(3)+')');
+  lg.addColorStop(0.5,'rgba(150,175,215,'+(0.10+pu*0.08).toFixed(3)+')');
   lg.addColorStop(1,'rgba(150,175,215,0)');
-  ctx.strokeStyle=lg; ctx.lineWidth=2.4;
-  ctx.beginPath(); ctx.moveTo(o.x,o.y-64); ctx.lineTo(o.x,o.y+44); ctx.stroke();
-  /* 两侧门框石柱 */
-  for(const sd of [-1,1]){
-    const px=o.x+sd*50;
-    ctx.fillStyle='rgba(5,6,8,.44)'; ctx.beginPath(); ctx.ellipse(px,o.y+40,15,6,0,0,7); ctx.fill();
-    ctx.fillStyle=stoneGrad(px-8,px+8); ctx.fillRect(px-8,o.y-60,16,100);
-    ctx.strokeStyle=o.color; ctx.globalAlpha=near?0.85:0.45; ctx.lineWidth=1.4;
-    ctx.strokeRect(px-8,o.y-60,16,100); ctx.globalAlpha=1;
-    ctx.fillStyle='#2b323b'; ctx.fillRect(px-11,o.y-68,22,10);
-  }
-  /* 横梁 */
-  ctx.fillStyle='#2b323b'; ctx.fillRect(o.x-60,o.y-78,120,12);
-  ctx.strokeStyle=o.color; ctx.globalAlpha=near?0.90:0.50; ctx.lineWidth=1.4;
-  ctx.strokeRect(o.x-60,o.y-78,120,12); ctx.globalAlpha=1;
-  /* 横梁上三道符纹（依次明灭） */
-  for(let k=-1;k<=1;k++){
-    const a=0.30+0.45*Math.max(0,Math.sin(t*2.2+k*1.1));
-    ctx.fillStyle='rgba(150,190,225,'+a.toFixed(2)+')';
-    ctx.beginPath(); ctx.arc(o.x+k*18,o.y-72,2.1,0,7); ctx.fill();
-  }
-  /* 铁锁 */
-  const ly=o.y+6+Math.sin(t*1.6)*1.2;
-  ctx.strokeStyle='rgba(196,206,222,'+(0.55+pu*0.30).toFixed(2)+')'; ctx.lineWidth=3;
-  ctx.beginPath(); ctx.arc(o.x,ly-10,8.5,Math.PI,0); ctx.stroke();
-  ctx.fillStyle='#3a4250';
+  ctx.fillStyle=lg;
   ctx.beginPath();
-  ctx.moveTo(o.x-10,ly-10); ctx.lineTo(o.x+10,ly-10); ctx.lineTo(o.x+10,ly+11);
-  ctx.lineTo(o.x-10,ly+11); ctx.closePath(); ctx.fill();
-  ctx.strokeStyle='rgba(214,222,236,.55)'; ctx.lineWidth=1; ctx.stroke();
-  /* 锁孔 */
-  ctx.fillStyle='rgba(140,200,220,'+(0.50+pu*0.45).toFixed(2)+')';
-  ctx.beginPath(); ctx.arc(o.x,ly-2,2.1,0,7); ctx.fill();
-  ctx.fillRect(o.x-1,ly+0.5,2,5);
+  ctx.moveTo(x-28,y+42); ctx.lineTo(x-28,y-6);
+  ctx.quadraticCurveTo(x,y-50,x+28,y-6);
+  ctx.lineTo(x+28,y+42); ctx.closePath(); ctx.fill();
+  /* 8 块楔形拱石 */
+  const R0=40, R1=54, a0=Math.PI, a1=Math.PI*2;
+  for(let i=0;i<8;i++){
+    const s0=a0+(a1-a0)*(i/8), s1=a0+(a1-a0)*((i+1)/8);
+    const g=ctx.createLinearGradient(x-Math.cos(s0)*R1,y, x-Math.cos(s1)*R1,y);
+    g.addColorStop(0,'#2b333d'); g.addColorStop(0.5,'#3f4b57'); g.addColorStop(1,'#242c35');
+    ctx.fillStyle=g;
+    ctx.beginPath();
+    ctx.arc(x,y-2,R1,s0,s1); ctx.arc(x,y-2,R0,s1,s0,true);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.lineWidth=1.2; ctx.stroke();
+  }
+  /* 拱心石 */
+  ctx.fillStyle='#4a5764';
+  ctx.beginPath();
+  ctx.moveTo(x-6,y-56); ctx.lineTo(x+6,y-56);
+  ctx.lineTo(x+8,y-42); ctx.lineTo(x-8,y-42); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle='rgba(201,162,74,'+(near?0.75:0.45)+')'; ctx.lineWidth=1.2; ctx.stroke();
+  /* 两侧石柱 */
+  for(const sd of [-1,1]){
+    const px=x+sd*40;
+    ctx.fillStyle=stoneGrad(px-10,px+10);
+    ctx.fillRect(px-10,y-6,20,48);
+    ctx.strokeStyle='rgba(214,226,240,.26)'; ctx.lineWidth=1.2;
+    ctx.strokeRect(px-10,y-6,20,48);
+    ctx.fillStyle='#333d47'; ctx.fillRect(px-13,y-10,26,6);
+    ctx.strokeStyle='rgba(201,162,74,.35)'; ctx.lineWidth=1;
+    ctx.strokeRect(px-13,y-10,26,6);
+    ctx.fillStyle='#2b333d'; ctx.fillRect(px-13,y+38,26,6);
+  }
+  /* 门槛 */
+  ctx.fillStyle='#2b323b'; ctx.fillRect(x-32,y+38,64,6);
 }
 function drawHubObj(o){
   const near=(G.prompt===o), t=G.t;
@@ -5717,25 +6714,178 @@ function drawHubObj(o){
   ctx.restore();
 }
 /* 大厅石砖地面：分格 + 磨损 + 柔砖缝（替代原先的"方格纸"网格线） */
+/* ===== 昼夜：与现实时间同步 =====
+   返回 0..1，1 = 正午全亮，0 = 深夜；日出 6:00~8:00、日落 17:00~19:30 平滑过渡 */
+function dayLight(){
+  const d=new Date();
+  const h=d.getHours()+d.getMinutes()/60+d.getSeconds()/3600;
+  const ss=(a,b,x)=>{ const k=Math.max(0,Math.min(1,(x-a)/(b-a))); return k*k*(3-2*k); };
+  if(h>=8&&h<17) return 1;
+  if(h>=6&&h<8) return ss(6,8,h);
+  if(h>=17&&h<19.5) return 1-ss(17,19.5,h);
+  return 0;
+}
+function nightAmt(){ return 1-dayLight(); }
+
+/* 大厅空气层：落叶 + 萤火 + 香炉青烟（都在人物与物件之前画，形成前景） */
+function drawHubAir(R){
+  const t=G.t, n=nightAmt();
+  const W=R.w-80, H=R.h+120;
+  /* 落叶：12 片，自上方飘落，出界即从顶上重来（位置全由 t 决定，不存状态） */
+  for(let i=0;i<12;i++){
+    const h1=_on({x:R.x+i*7.3,y:R.y+i*3.1},i*11.7);
+    const h2=_on({x:R.y+i*5.9,y:R.x+i*2.3},i*5.3);
+    const yy=((t*(20+h1*22)+h2*H)%H)+R.y-90;
+    const xx=R.x+40+(((h1*W+t*(13+h2*17))%W)+W)%W;
+    const rot=t*(0.8+h1*1.5)+i*1.7;
+    const sq=0.5+0.5*Math.sin(t*1.5+i);
+    ctx.save(); ctx.translate(xx,yy); ctx.rotate(rot); ctx.scale(1,0.42+sq*0.58);
+    ctx.fillStyle='rgba(148,112,68,.60)';
+    ctx.beginPath(); ctx.ellipse(0,0,4.4,2.2,0,0,7); ctx.fill();
+    ctx.strokeStyle='rgba(92,66,40,.55)'; ctx.lineWidth=0.8;
+    ctx.beginPath(); ctx.moveTo(-3.6,0); ctx.lineTo(3.6,0); ctx.stroke();
+    ctx.restore();
+  }
+  /* 萤火：入夜才现身，越深夜越多 */
+  if(n>0.22){
+    const cnt=Math.round(18*Math.min(1,(n-0.15)/0.7));
+    for(let i=0;i<cnt;i++){
+      const h1=_on({x:R.y+i*4.7,y:R.x+i*9.1},i*3.7);
+      const h2=_on({x:R.x+i*8.3,y:R.y+i*1.7},i*7.9);
+      const bx=R.x+70+h1*(R.w-140), by=R.y+90+h2*(R.h-160);
+      const px=bx+Math.sin(t*(0.5+h1*0.6)+i*1.7)*22;
+      const py=by+Math.cos(t*(0.42+h2*0.5)+i*2.3)*16;
+      const bl=0.35+0.65*Math.abs(Math.sin(t*(1.0+h2*0.9)+i*2.1));
+      const a=(0.20+0.52*bl)*Math.min(1,(n-0.15)/0.5);
+      const gg=ctx.createRadialGradient(px,py,0.5,px,py,11);
+      gg.addColorStop(0,'rgba(214,255,170,'+(a*0.50).toFixed(3)+')');
+      gg.addColorStop(1,'rgba(160,230,120,0)');
+      ctx.fillStyle=gg; ctx.beginPath(); ctx.arc(px,py,11,0,7); ctx.fill();
+      ctx.fillStyle='rgba(238,255,206,'+a.toFixed(3)+')';
+      ctx.beginPath(); ctx.arc(px,py,1.2,0,7); ctx.fill();
+    }
+  }
+  /* 香炉青烟 */
+  for(const q of censerPos()) drawCenserSmoke(q[0],q[1],t);
+}
+/* 香炉：中央通道两侧各一尊（避开中轴石灯与四个角落的物件） */
+function censerPos(){ return [[WW*0.36,WH*0.56],[WW*0.64,WH*0.56]]; }
+function drawCensers(){
+  for(const q of censerPos()){
+    const x=q[0], y=q[1];
+    softShadow(x+2,y+10,17,5.5,0.44);
+    /* 三足 */
+    ctx.fillStyle='#2a2119';
+    for(const dx of [-8,0,8]){ ctx.beginPath(); ctx.ellipse(x+dx,y+7,2.4,3.2,0,0,7); ctx.fill(); }
+    /* 炉身 */
+    const g=ctx.createLinearGradient(x-13,0,x+13,0);
+    g.addColorStop(0,'#382a1c'); g.addColorStop(0.42,'#6f5634'); g.addColorStop(1,'#281e15');
+    ctx.fillStyle=g;
+    ctx.beginPath();
+    ctx.moveTo(x-13,y-12); ctx.quadraticCurveTo(x-15,y+4,x-8,y+8);
+    ctx.lineTo(x+8,y+8); ctx.quadraticCurveTo(x+15,y+4,x+13,y-12);
+    ctx.closePath(); ctx.fill();
+    /* 双耳 */
+    for(const sd of [-1,1]){
+      ctx.strokeStyle='#6f5634'; ctx.lineWidth=2.2;
+      ctx.beginPath(); ctx.arc(x+sd*13,y-14,3.6,Math.PI*0.35,Math.PI*1.65,sd<0); ctx.stroke();
+    }
+    /* 炉口 + 香灰 + 三点红 */
+    ctx.fillStyle='#8a6c3c';
+    ctx.beginPath(); ctx.ellipse(x,y-12,13,4.6,0,0,7); ctx.fill();
+    ctx.fillStyle='#191108';
+    ctx.beginPath(); ctx.ellipse(x,y-12.6,9.6,3.1,0,0,7); ctx.fill();
+    for(const dx of [-4,0.6,4.6]){
+      ctx.fillStyle='rgba(226,120,64,.85)';
+      ctx.beginPath(); ctx.arc(x+dx,y-12.4,1.05,0,7); ctx.fill();
+    }
+    /* 底座 */
+    ctx.fillStyle='#241b12';
+    ctx.beginPath(); ctx.ellipse(x,y+9,11,3.4,0,0,7); ctx.fill();
+  }
+}
+function drawCenserSmoke(x,y,t){
+  for(let k=0;k<3;k++){
+    for(let i=0;i<=9;i++){
+      const f=i/9;
+      const yy=y-9-f*66;
+      const xx=x+Math.sin(t*1.0+f*4.6+k*2.1)*8*f+(k-1)*3*f;
+      const r=1.6+f*6.6;
+      const a=(0.115-f*0.105)*(0.72+0.28*Math.sin(t*2.2+k*1.7+f*5));
+      if(a<=0.004) continue;
+      ctx.fillStyle='rgba(198,208,206,'+a.toFixed(3)+')';
+      ctx.beginPath(); ctx.arc(xx,yy,r,0,7); ctx.fill();
+    }
+  }
+}
+/* 夜色罩：压一层冷蓝，再在物件与石灯处补暖光（不用 lighter，避免过曝） */
+function hubNight(){
+  const n=nightAmt();
+  if(n<=0.02) return;
+  const g=ctx.createLinearGradient(0,0,0,VH);
+  g.addColorStop(0,'rgba(16,23,48,'+(0.46*n).toFixed(3)+')');
+  g.addColorStop(1,'rgba(10,14,32,'+(0.34*n).toFixed(3)+')');
+  ctx.fillStyle=g; ctx.fillRect(0,0,VW,VH);
+  /* 物件处的光补偿：越深夜越亮，读作「灯更亮」 */
+  for(const o of (G.hubObjs||[])){
+    if(o.x<G.cam.x-140||o.x>G.cam.x+VW+140||o.y<G.cam.y-160||o.y>G.cam.y+VH+160) continue;
+    const r=o.r*1.25;
+    const gg=ctx.createRadialGradient(o.x,o.y-6,2,o.x,o.y-6,r);
+    gg.addColorStop(0,'rgba(255,214,150,'+(0.055+0.115*n).toFixed(3)+')');
+    gg.addColorStop(1,'rgba(255,200,130,0)');
+    ctx.fillStyle=gg; ctx.beginPath(); ctx.arc(o.x,o.y-6,r,0,7); ctx.fill();
+  }
+}
 function drawHubFloor(R){
-  const tw=134, th=106;
   ctx.save();
-  ctx.globalAlpha=0.52;
-  for(let gx=R.x, i=0; gx<R.x+R.w; gx+=tw, i++)
-    for(let gy=R.y, j=0; gy<R.y+R.h; gy+=th, j++){
-      const h=((i*73+j*151)%97)/97;
-      ctx.fillStyle='rgb('+Math.round(31+h*11)+','+Math.round(36+h*12)+','+Math.round(43+h*13)+')';
-      ctx.fillRect(gx+2, gy+2, tw-4, th-4);
+  ctx.beginPath(); ctx.rect(R.x,R.y,R.w,R.h); ctx.clip();
+  ctx.fillStyle='#171c22'; ctx.fillRect(R.x,R.y,R.w,R.h);
+  /* 错缝石板：行高 74~99，每行 4~6 块、宽度随机，行间错位 —— 不再是一条条通到底的网格 */
+  let y=R.y-6, row=0;
+  while(y<R.y+R.h+6){
+    const rh=54+((row*41)%22);
+    let x=R.x-((row%2)?38:0)-((row*23)%44), col=0;
+    while(x<R.x+R.w){
+      const cw=66+((row*29+col*47)%64);
+      /* 每块石板上下各抖 2~4px：横缝因此不会连成一条通到底的长线 */
+      const sy=y+((row*7+col*13)%5)-2;
+      const sh=rh+((row*11+col*3)%9)-6;
+      const h=((row*73+col*151)%97)/97;
+      const v=Math.round(30+h*9);
+      ctx.fillStyle='rgb('+v+','+(v+4)+','+(v+10)+')';
+      ctx.fillRect(x+2,sy+2,cw-4,sh-4);
+      /* 上沿受光 + 下沿压暗：读作"石板厚度"，不是"格子线" */
+      ctx.fillStyle='rgba(226,232,244,'+(0.026+h*0.026).toFixed(3)+')';
+      ctx.fillRect(x+2,sy+2,cw-4,1.6);
+      ctx.fillStyle='rgba(0,0,0,.24)';
+      ctx.fillRect(x+2,sy+sh-4.6,cw-4,2.4);
+      x+=cw; col++;
     }
-  ctx.globalAlpha=1;
-  for(let gx=R.x, i=0; gx<R.x+R.w; gx+=tw, i++)
-    for(let gy=R.y, j=0; gy<R.y+R.h; gy+=th, j++){
-      const h=((i*73+j*151)%97)/97;
-      inkBlob(gx+tw*0.5+(h-0.5)*24, gy+th*0.5+(h-0.5)*18, tw*0.44, th*0.42, 0.045+h*0.05, h>0.5?'0,0,0':'224,232,244');
+    y+=rh; row++;
+  }
+  /* 磨损墨渍（少量大块） */
+  for(let i=0;i<26;i++){
+    const h=((i*59)%97)/97, h2=((i*31)%89)/89;
+    inkBlob(R.x+40+h*(R.w-80), R.y+40+h2*(R.h-80), 40+h*46, 26+h2*34,
+            0.045+h*0.04, (i%2)?'0,0,0':'214,226,240');
+  }
+  /* 两三道长裂缝 */
+  ctx.strokeStyle='rgba(6,8,11,.40)'; ctx.lineWidth=1.4; ctx.lineCap='round';
+  for(let i=0;i<3;i++){
+    let cx2=R.x+90+(((i*47)%97)/97)*(R.w-180);
+    let cy2=R.y+70+(((i*67)%83)/83)*(R.h-140);
+    ctx.beginPath(); ctx.moveTo(cx2,cy2);
+    for(let k=1;k<=4;k++){
+      cx2+=((k%2)?1:-1)*(16+((i+k)%13)*4); cy2+=24+((i*3+k)%11)*3;
+      ctx.lineTo(cx2,cy2);
     }
-  ctx.globalAlpha=0.40; ctx.strokeStyle='rgba(6,8,11,.9)'; ctx.lineWidth=2.6;
-  for(let gx=R.x;gx<=R.x+R.w;gx+=tw){ ctx.beginPath(); ctx.moveTo(gx,R.y); ctx.lineTo(gx,R.y+R.h); ctx.stroke(); }
-  for(let gy=R.y;gy<=R.y+R.h;gy+=th){ ctx.beginPath(); ctx.moveTo(R.x,gy); ctx.lineTo(R.x+R.w,gy); ctx.stroke(); }
+    ctx.stroke();
+  }
+  ctx.lineCap='butt';
+  /* 墙脚压暗 */
+  const vg=ctx.createLinearGradient(0,R.y,0,R.y+96);
+  vg.addColorStop(0,'rgba(0,0,0,.40)'); vg.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=vg; ctx.fillRect(R.x,R.y,R.w,96);
   ctx.restore();
 }
 function drawHub(SS){
@@ -5744,6 +6894,43 @@ function drawHub(SS){
   ctx.fillStyle='rgba(28,32,38,.9)'; ctx.fillRect(R.x,R.y,R.w,R.h);
   // 石砖地面（分格 + 磨损）
   drawHubFloor(R);
+  // 中轴石灯引路：成对的矮石灯从门口一路排到挑战路口，给空旷大厅一条视觉动线
+  {
+    const cxm=R.x+R.w/2, rows=[R.y+R.h-150, R.y+R.h-350, R.y+R.h-550, R.y+160];
+    for(let i=0;i<rows.length;i++){
+      for(const sd of [-1,1]){
+        const lx=cxm+sd*104, ly=rows[i];
+        if(ly<R.y+40||ly>R.y+R.h-40) continue;
+        softShadow(lx+3,ly+10,15,5.5,0.42);
+        /* 灯座 */
+        ctx.fillStyle='#232b34';
+        ctx.beginPath();
+        ctx.moveTo(lx-9,ly+9); ctx.lineTo(lx-7,ly-4); ctx.lineTo(lx+7,ly-4); ctx.lineTo(lx+9,ly+9);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle='rgba(214,226,240,.16)'; ctx.lineWidth=1; ctx.stroke();
+        /* 灯碗 */
+        ctx.fillStyle='#2e3742';
+        ctx.beginPath(); ctx.ellipse(lx,ly-5,8.6,3.4,0,0,7); ctx.fill();
+        ctx.strokeStyle='rgba(201,162,74,.30)'; ctx.lineWidth=1;
+        ctx.beginPath(); ctx.ellipse(lx,ly-5,8.6,3.4,0,0,7); ctx.stroke();
+        /* 灯焰 + 光晕（每盏错相呼吸） */
+        const fl=0.72+0.28*Math.sin(G.t*2.2+i*1.7+sd*0.8);
+        const nN=nightAmt();                                   /* 入夜灯焰更盛、光晕更大 */
+        const lr=34+nN*20;
+        const gr=ctx.createRadialGradient(lx,ly-9,1,lx,ly-9,lr);
+        gr.addColorStop(0,'rgba(255,196,120,'+Math.min(0.60,(0.16+fl*0.10)*(1+nN*1.6)).toFixed(3)+')');
+        gr.addColorStop(1,'rgba(255,180,90,0)');
+        ctx.fillStyle=gr; ctx.beginPath(); ctx.arc(lx,ly-9,lr,0,7); ctx.fill();
+        ctx.fillStyle='rgba(255,226,170,'+(0.62+fl*0.30).toFixed(3)+')';
+        ctx.beginPath(); ctx.ellipse(lx,ly-9,2.6,3.8,0,0,7); ctx.fill();
+        /* 地面光斑 */
+        ctx.globalAlpha=0.10+fl*0.07; ctx.fillStyle='#ffc678';
+        ctx.beginPath(); ctx.ellipse(lx,ly+11,20,7,0,0,7); ctx.fill(); ctx.globalAlpha=1;
+      }
+    }
+  }
+  // 香炉（中央通道两侧，青烟在前景层画）
+  drawCensers();
   // 墙
   ctx.strokeStyle='rgba(236,231,219,.28)'; ctx.lineWidth=9; ctx.strokeRect(R.x,R.y,R.w,R.h);
   ctx.strokeStyle='rgba(0,0,0,.55)'; ctx.lineWidth=3; ctx.strokeRect(R.x-6,R.y-6,R.w+12,R.h+12);
@@ -5752,23 +6939,67 @@ function drawHub(SS){
   // 指引
   ctx.textAlign='center'; ctx.font='12.5px "Kaiti SC",KaiTi,serif'; ctx.fillStyle='rgba(180,174,161,.85)';
   ctx.shadowColor='rgba(0,0,0,.9)'; ctx.shadowBlur=8;
-  ctx.fillText('WASD 行走 · 走到石碑/路口前按 E 交互', WW/2, R.y+R.h+52);
+  ctx.fillText('WASD 行走 · 走到石碑/路口前按 E 交互 · Tab 开玄关一览', WW/2, R.y+R.h+52);
   ctx.shadowBlur=0; ctx.textAlign='left';
 }
 /* 玩家身前的物件（y 更大）在人物之后画，形成前后遮挡 */
 function drawHubFront(){
   const p=G.player; if(!p) return;
   for(const o of G.hubObjs){ if(o.y>p.y+8) drawHubObj(o); }
+  /* 落叶 / 萤火 / 青烟：飘在人物与物件之前 */
+  drawHubAir(G.room||{x:96,y:96,w:WW-192,h:WH-192});
+}
+/* 大厅屏幕外指路：挑战路口 / 秘境之门 在画面外时，屏幕边缘给一个带名字的箭头
+   —— 大厅 1560×1300，一屏只装得下 1/3，光靠小地图还是容易走反方向 */
+function hubGuides(p){
+  if(!G || G.scene!=='hub' || !p) return;
+  const ids=['portal','daily'];
+  for(const id of ids){
+    const o=(G.hubObjs||[]).find(function(v){return v.id===id;});
+    if(!o) continue;
+    const sx=o.x-G.cam.x, sy=o.y-G.cam.y;
+    const m=48;
+    if(sx>m && sx<VW-m && sy>m+40 && sy<VH-m) continue;   // 已在画面内，不打扰
+    const cx=Math.max(m,Math.min(VW-m,sx)), cy=Math.max(m+40,Math.min(VH-m,sy));
+    const a=Math.atan2(sy-cy, sx-cx);
+    const pulse=0.5+0.5*Math.sin(G.t*3.4);
+    ctx.save();
+    ctx.globalAlpha=0.34+pulse*0.30;
+    ctx.fillStyle=o.color;
+    ctx.beginPath(); ctx.arc(cx,cy,11,0,7); ctx.fill();
+    ctx.globalAlpha=0.72+pulse*0.24;
+    ctx.translate(cx,cy); ctx.rotate(a);
+    ctx.fillStyle='#0b0d11';
+    ctx.beginPath(); ctx.moveTo(6.4,0); ctx.lineTo(-3.6,-4.6); ctx.lineTo(-1.6,0); ctx.lineTo(-3.6,4.6);
+    ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha=0.55+pulse*0.25;
+    ctx.textAlign='center'; ctx.font='11px "Kaiti SC",KaiTi,serif';
+    ctx.fillStyle=o.color; ctx.shadowColor='rgba(0,0,0,.9)'; ctx.shadowBlur=6;
+    ctx.fillText(o.name, cx, cy+24);
+    ctx.shadowBlur=0; ctx.restore();
+    ctx.textAlign='left';
+  }
 }
 function hubHud(p){
   ctx.fillStyle='rgba(8,9,11,.76)'; ctx.fillRect(0,0,VW,50);
   ctx.strokeStyle='rgba(236,231,219,.20)'; ctx.lineWidth=1;
   ctx.beginPath(); ctx.moveTo(0,50); ctx.lineTo(VW,50); ctx.stroke();
   ctx.textAlign='left'; ctx.font='12px "Kaiti SC",KaiTi,serif'; ctx.fillStyle='#8d877c';
-  ctx.fillText('档案',18,17); ctx.fillText('天赋点',112,17); ctx.fillText('灵石',198,17); ctx.fillText('关卡进度',290,17);
+  ctx.fillText('档案',18,17); ctx.fillText('阅历',112,17); ctx.fillText('灵石',198,17);
   ctx.font='700 18px STKaiti,KaiTi,serif'; ctx.fillStyle='#ece7db'; ctx.fillText(P.level,18,36);
-  ctx.fillStyle='#7fb89a'; ctx.fillText(P.tp,112,36);
+  ctx.fillStyle='#7fb89a'; ctx.fillText(xpAvail(),112,36);
   ctx.fillStyle='#c9a24a'; ctx.fillText(P.stone,198,36);
+  /* 今日秘境是否已探（省得走一趟才发现没赏） */
+  {
+    const dc=dailyConfig();
+    ctx.fillStyle='#8d877c'; ctx.font='12px "Kaiti SC",KaiTi,serif';
+    ctx.fillText('今日秘境',290,17);
+    ctx.font='700 18px STKaiti,KaiTi,serif';
+    ctx.fillStyle=dc.done?'#7fb89a':'#a97fd6';
+    ctx.fillText(dc.done?'已探':'未探',290,36);
+  }
   ctx.textAlign='center'; ctx.font='700 16px STKaiti,KaiTi,serif'; ctx.fillStyle='#ece7db';
   ctx.fillText('玄关 · 荒潮之厅', VW/2, 34);
   ctx.textAlign='right'; ctx.font='11.5px "Kaiti SC",KaiTi,serif'; ctx.fillStyle='#8d877c';
@@ -5778,6 +7009,47 @@ function hubHud(p){
     (_rn? (' · 续局 '+(_rd?_rd.name:'')+' 第 '+_rn.next+' 关 · 境界 '+_rn.lv) : '')+' · Esc 暂停', VW-18, 17);
   ctx.fillStyle='#c9a24a'; ctx.fillText(saveSrc, VW-18, 36);
   ctx.textAlign='left';
+
+  /* ===== 大厅小地图（右下角）：房间 1560×1300，一屏只看得见 1/3，没图容易迷路 ===== */
+  {
+    const mm=150, mx=VW-mm-16, my=VH-mm-16+8;
+    const R=G.room||{x:96,y:96,w:WW-192,h:WH-192};
+    const kx=mm/WW, ky=mm/WH;
+    ctx.fillStyle='rgba(8,9,11,.72)'; ctx.fillRect(mx,my,mm,mm);
+    ctx.strokeStyle='rgba(236,231,219,.22)'; ctx.lineWidth=1; ctx.strokeRect(mx+0.5,my+0.5,mm-1,mm-1);
+    /* 房间地面 */
+    ctx.fillStyle='rgba(40,46,54,.55)';
+    ctx.fillRect(mx+R.x*kx, my+R.y*ky, R.w*kx, R.h*ky);
+    ctx.strokeStyle='rgba(236,231,219,.16)';
+    ctx.strokeRect(mx+R.x*kx+0.5, my+R.y*ky+0.5, R.w*kx-1, R.h*ky-1);
+    /* 视野框 */
+    ctx.strokeStyle='rgba(236,231,219,.15)';
+    ctx.strokeRect(mx+G.cam.x*kx, my+G.cam.y*ky, VW*kx, VH*ky);
+    /* 物件：本色圆点，走近的加白环 */
+    for(const o of G.hubObjs){
+      const ox=mx+o.x*kx, oy=my+o.y*ky, nr=(G.prompt===o);
+      ctx.globalAlpha=nr?1:0.78;
+      ctx.fillStyle=o.color;
+      ctx.beginPath(); ctx.arc(ox,oy,nr?3.1:2.2,0,7); ctx.fill();
+      if(nr){
+        ctx.globalAlpha=0.55+0.35*Math.sin(G.t*4);
+        ctx.strokeStyle='#fff'; ctx.lineWidth=1.1;
+        ctx.beginPath(); ctx.arc(ox,oy,5.6,0,7); ctx.stroke();
+      }
+    }
+    ctx.globalAlpha=1;
+    /* 玩家 */
+    const pxx=mx+G.player.x*kx, pyy=my+G.player.y*ky;
+    ctx.fillStyle='#f2ecdd'; ctx.beginPath(); ctx.arc(pxx,pyy,3,0,7); ctx.fill();
+    ctx.strokeStyle='rgba(8,9,11,.85)'; ctx.lineWidth=1.2;
+    ctx.beginPath(); ctx.arc(pxx,pyy,3,0,7); ctx.stroke();
+    /* 标题 */
+    ctx.font='10.5px "Kaiti SC",KaiTi,serif'; ctx.fillStyle='rgba(180,174,161,.78)';
+    ctx.fillText('玄关', mx+7, my+13);
+    ctx.textAlign='right'; ctx.fillStyle='rgba(201,162,74,.62)';
+    ctx.fillText('Tab 一览', mx+mm-7, my+13);
+    ctx.textAlign='left';
+  }
 }
 
 /* ============ 结算 / 菜单 / 面板 ============ */
@@ -5835,7 +7107,7 @@ function settle(won){
     else if(!won && G.runBase) setRun(G.runBase);      // 阵亡：留在本关（保留进关时的境界/法宝）
     else delRun(G.df.id);                              // 通关第 15 关 → 本局完成
   }
-  P.exp+=exp; P.stone+=stone;
+  P.stone+=stone;
   if(P.stats){
     P.stats.runs++; if(won) P.stats.winRuns++;
     P.stats.stone+=stone; P.stats.playtime+=Math.round(G.time||0);
@@ -5843,13 +7115,17 @@ function settle(won){
     if(won && !G.tookHit) P.stats.noHit=(P.stats.noHit||0)+1;
     if(won && G.mb && G.mb.sets && G.mb.sets.length) P.stats.sets=(P.stats.sets||0)+1;
   }
-  let leveled=0;
-  while(P.exp>=P.expNext){ P.exp-=P.expNext; P.level++; P.tp++; leveled++; P.expNext=Math.round(60*Math.pow(1.28,P.level-1)); }
+  /* v3：经验是「境界」与「天赋阅历」的唯一来源。
+     战斗部分按比例折算，通关再额外给一大笔（“战斗一部分 + 通关大量”）。 */
+  const xpGain=Math.round(exp*0.55 + (won? (45+lvi*20)*df.exp : 0));
+  P.xp=(P.xp||0)+xpGain;
+  const _lv0=P.level; syncLevel(); const leveled=P.level-_lv0;
+  G.xpGot=xpGain;
   checkAch(true);
   saveProfile();
-  showResult(won, exp, stone, dropsGear, dropsItem, leveled, dailyBonus);
+  showResult(won, exp, stone, dropsGear, dropsItem, leveled, dailyBonus, xpGain);
 }
-function showResult(won, exp, stone, dropsGear, dropsItem, leveled, dailyBonus){
+function showResult(won, exp, stone, dropsGear, dropsItem, leveled, dailyBonus, xpGain){
   const el=document.getElementById('resultScreen');
   const dg=dropsGear.map(g=> g.dup? '<span class="dropitem rare">'+g.n+'（重复·折算灵石+60）</span>' : '<span class="dropitem '+(g.rare?'rare':'')+'">'+g.n+' · '+g.d+(g.roll&&g.roll.length?(' <span style="color:#8fc7a8">'+g.roll.map(function(a){return '['+a.n+' '+a.s+']';}).join('')+'</span>'):'')+'</span>').join('');
   const di=dropsItem.map(it=>'<span class="dropitem '+(it.rare?'rare':'')+'">'+it.n+' · '+it.d+'</span>').join('');
@@ -5864,7 +7140,9 @@ function showResult(won, exp, stone, dropsGear, dropsItem, leveled, dailyBonus){
     '<div class="stat-row"><span>存活 <b>'+fmt(G.time)+'</b></span><span>境界 <b>'+G.level+'</b></span><span>斩杀 <b>'+G.kills+'</b></span>'+(G.lv.boss?'<span>妖王 <b>'+G.bossKills+'</b></span>':'')+'</div>'+
     '<div class="sec">结算</div>'+
     '<div class="pbar"><span class="st">经验<b>+'+exp+'</b></span><span class="st">灵石<b>+'+stone+'</b></span>'+
-      (leveled?'<span class="st" style="color:var(--gold)">等级 +'+leveled+'　天赋点 +'+leveled+'</span>':'<span class="st">当前 Lv.'+P.level+'（'+P.exp+'/'+P.expNext+'）</span>')+'</div>'+
+      '<span class="st" style="color:#8fc7a8">阅历<b>+'+(xpGain||0)+'</b></span>'+
+      (leveled?'<span class="st" style="color:var(--gold)">境界 +'+leveled+'</span>':'')+
+      '<span class="st">当前 Lv.'+P.level+'（'+P.exp+'/'+P.expNext+'）</span></div>'+
     (function(){
       const ws=Object.keys(G.weapons||{});
       if(!ws.length) return '';
@@ -5909,8 +7187,8 @@ function showResult(won, exp, stone, dropsGear, dropsItem, leveled, dailyBonus){
 function showStart(){
   document.querySelectorAll('.overlay').forEach(function(o){o.classList.remove('on');});
   const el=document.getElementById('menuScreen');
-  el.innerHTML='<div class="mbrand" style="font-size:42px;letter-spacing:.5em">荒 潮</div>'+
-    '<div class="sub" style="margin-top:18px;max-width:880px;margin-left:auto;margin-right:auto;text-align:left;line-height:2.05">荒潮漫过大地，妖从潮中来。<br>'+
+  el.innerHTML='<div class="mbrand">荒 潮</div>'+
+    '<div class="sub start-desc">荒潮漫过大地，妖从潮中来。<br>'+
     '玄关之上，有一道通往荒原的路口——<b style="color:#c9a24a">十又五关</b>，第五、第十、第十五关各有妖王镇守。<br>'+
     '进关之后，寻妖而战；荒原清尽（或斩妖王、或限时猎杀达成），北方自现下一道路口。<br>'+
     '法宝共 <b style="color:#c9a24a">五级</b>，每一级解锁新招；练到五级不必定形，而是<b style="color:#c9a24a">觉醒二选一</b>——<br>'+
@@ -5918,16 +7196,16 @@ function showStart(){
     '任意两门法宝都练到 <b style="color:#c9a24a">三级</b>，绝招会质变为<b style="color:#c9a24a">共鸣组合技</b>；炎·冰·雷三门齐备则引动<b style="color:#c9a24a">三灾</b>。<br>'+
     '荒原上偶有<b style="color:#c9a24a">祭坛</b>，按 E 以物易物：气血换法宝 · 装备换灵石 · 气血上限换伤害。<br>'+
     '法器只斩<b style="color:#c9a24a">眼前可见</b>之妖，屏外之敌不予理会；炎·冰·雷先后命中同一妖会引动<b style="color:#c9a24a">元素反应</b>（蒸发 / 感电 / 爆燃）。</div>'+
-    '<div class="stat-row" style="margin-top:22px"><span>存档来源 <b>'+saveSrc+'</b></span>'+
-      '<span>境界 <b>'+P.level+'</b></span><span>天赋点 <b>'+P.tp+'</b></span>'+
+    '<div class="stat-row start-stats"><span>存档来源 <b>'+saveSrc+'</b></span>'+
+      '<span>境界 <b>'+P.level+'</b></span><span>阅历 <b>'+xpAvail()+'</b></span>'+
       '<span>灵石 <b>'+P.stone+'</b></span><span>最高通关 <b>第 '+Math.max(1,bestCleared())+' 关</b></span></div>'+
-    '<div style="text-align:center;margin-top:26px"><button class="btn" onclick="enterHub()">入 局</button></div>'+
-    '<div style="text-align:center;margin-top:14px">'+
+    '<div class="start-cta"><button class="btn" onclick="enterHub()">入 局</button></div>'+
+    '<div class="start-btns">'+
       '<button class="chipbtn" onclick="openPanel(\'settings\')">设置</button>'+
       '<button class="chipbtn '+(muted?'':'on')+'" style="margin-left:10px" data-mute-label="" onclick="toggleMute()">'+muteLabel()+'</button>'+
       '<button class="chipbtn" style="margin-left:10px" onclick="openPanel(\'save\')">存档备份</button>'+
       '<button class="chipbtn" style="margin-left:10px" onclick="resetProfile()">重置存档</button></div>'+
-    '<div style="text-align:center;color:var(--ink3);font-size:12.5px;margin-top:14px;line-height:2">大厅内：WASD 行走 · 走到石碑前按 <span class="key">E</span> 交互<br>战斗中：<span class="key">空格</span> 冲刺（<b style="color:#c9a24a">无敌 0.4 秒</b>）· <span class="key">Q</span> 蓄力绝招 · <span class="key">1</span><span class="key">2</span><span class="key">3</span> 道具 · <span class="key">Esc</span> 暂停</div>';
+    '<div class="start-tips">大厅内：WASD 行走 · 走到石碑前按 <span class="key">E</span> 交互<br>战斗中：<b>鼠标左键</b> 出招（青锋剑长按蓄力）· <span class="key">空格</span> 冲刺（<b style="color:#c9a24a">无敌 0.4 秒</b>）· <span class="key">Q</span> 蓄力绝招 · <span class="key">1</span><span class="key">2</span><span class="key">3</span> 道具 · <span class="key">Esc</span> 暂停</div>';
   el.classList.add('on');
 }
 function showMenu(){ showStart(); }
@@ -5958,31 +7236,91 @@ function startDaily(){
   document.querySelectorAll('.overlay').forEach(function(o){o.classList.remove('on');});
   enterLevel(c.level.id, c.diff.id, c); last=performance.now();
 }
-function pickChar(id){ P.char=id; saveProfile(); toast('已改用「'+(CHARACTERS.find(function(c){return c.id===id;})||{name:''}).name+'」'); openPanel('char'); }
+/* 切角色要同步 G.char：精灵套是按 G.char 取的，只改 P.char 的话立绘要重开才换 */
+function pickChar(id,from){ P.char=id; if(G) G.char=id;
+  /* 换角色后重算朝向基准：两套美术朝向相反，flip 残留会让新角色一出来就朝反 */
+  if(G&&G.player){ const _b2=(IMG[id+'_atk']&&IMG[id+'_atk'].length)?id+'_atk':id;
+    /* 视觉上统一「朝右」：朝右素材 flip=false，朝左素材 flip=true（原来少了取反） */
+    G.player.flip = !artFacesLeft(_b2); }
+  saveProfile(); toast('已改用「'+(CHARACTERS.find(function(c){return c.id===id;})||{name:''}).name+'」'); openPanel(from||'char'); }
 function pickSeason(id){
   P.season=id; saveProfile();
   if(G && G.pauseOn){ openPause(); return; }     // 关卡/大厅内：就地生效，不打断
   if(!G) showStart();
 }
 
+/* ===== 玄关一览：9 个入口的状态 + 一键走过去 ===== */
+function hubEntryInfo(id){
+  const dc=dailyConfig(), rn=anyRun();
+  const pd=rn? DIFFS.find(function(d){return d.id===rn.diff;}) : null;
+  const st=P.stats||{};
+  if(id==='portal') return rn? ('续局 · '+(pd?pd.name+' ':'')+'第 '+rn.next+' 关 · 境界 '+rn.lv)
+                             : ('尚无进行中的一局 · 最高通关第 '+Math.max(1,bestCleared())+' 关');
+  if(id==='talent') return xpAvail()>0? ('可点阅历 '+xpAvail()) : '暂无阅历（通关获得）';
+  if(id==='npc')    return '今日秘境：'+dc.level.name+' · '+dc.diff.name+(dc.done?'（已领赏）':' · 未探');
+  if(id==='daily')  return dc.level.name+' · '+dc.diff.name+' · '+(dc.done?'今日已领赏':'未探');
+  if(id==='shop')   return '灵石 '+P.stone;
+  if(id==='gear')   return '已穿 '+Object.keys(P.equipped||{}).length+' 件 · 拥有 '+((P.owned&&P.owned.gear)?P.owned.gear.length:0)+' 件';
+  if(id==='save')   return '存档来源：'+saveSrc;
+  if(id==='stats')  return '最高通关 第 '+Math.max(1,bestCleared())+' 关 · 累计斩杀 '+(st.kills||0);
+  if(id==='test')   return '试炼关 · 凭口令进入';
+  return '';
+}
+function hubPanelBody(){
+  const order=['portal','daily','npc','talent','shop','gear','save','stats','test'];
+  let h='<div class="sec">点「过去」直达门前，再按 E 交互</div>';
+  h+='<div style="display:flex;flex-wrap:wrap;gap:8px">';
+  for(const id of order){
+    const o=(G.hubObjs||[]).find(function(v){return v.id===id;});
+    if(!o) continue;
+    h+='<div class="tnode" style="width:calc(50% - 5px);flex-wrap:wrap;border-left:3px solid '+o.color+'">'+
+       '<div class="info" style="min-width:0"><div class="tn">'+o.name+'</div>'+
+       '<div class="td">'+hubEntryInfo(id)+'</div></div>'+
+       '<button class="chipbtn" onclick="hubGoto(\''+id+'\')">过去</button></div>';
+  }
+  h+='</div>';
+  h+='<div style="color:var(--ink3);font-size:12.5px;margin-top:10px">'+
+     '※ 大厅 1560×1300，一屏只装得下三分之一。按 <b style="color:var(--ink2)">Tab</b> 随时开这张表；右下角小地图也能看位置。</div>';
+  return h;
+}
+function hubGoto(id){
+  const o=(G.hubObjs||[]).find(function(v){return v.id===id;});
+  if(!o) return;
+  const el=document.getElementById('panelScreen'); if(el) el.classList.remove('on');
+  panelReturn=null;
+  if(!G || G.scene!=='hub'){ toast('这条只在玄关里能走'); return; }
+  G.paused=false;
+  const R=G.room||{x:96,y:96,w:WW-192,h:WH-192};
+  G.player.x=o.x;
+  G.player.y=Math.min(R.y+R.h-28, o.y+o.r*0.62);
+  G.player.moving=false;
+  G.cam.x=Math.max(0,Math.min(WW-VW,G.player.x-VW/2));
+  G.cam.y=Math.max(0,Math.min(WH-VH,G.player.y-VH/2));
+  G.prompt=o; render();
+  toast('已到「'+o.name+'」前，按 E 交互');
+}
 function openPanel(type, from){
   const el=document.getElementById('panelScreen');
   if(from) panelReturn=from;
   if(panelReturn==='pause'){ const ps=document.getElementById('pauseScreen'); if(ps) ps.classList.remove('on'); }
   let body='';
   if(type==='talent'){
-    if(P.tp<=0) body+='<div style="color:var(--ink3);font-size:13.5px">暂无天赋点（升级获得）</div>';
-    body+=TALENTS.map(function(br){ return '<div class="sec" style="color:'+br.color+'">'+br.name+'</div>'+br.nodes.map(function(nd){
-      const lv=tLv(nd.id);
-      const rq=nd.req? nodeById(nd.req.id) : null;
-      const lock=!!(nd.req && tLv(nd.req.id)<nd.req.lv);
-      const mark=nd.req? '<span style="color:'+(lock?'var(--ink3)':'#6cc192')+'">· 前置 '+(rq?rq.n:nd.req.id)+' ≥ '+nd.req.lv+'</span>' : '<span style="color:var(--ink3)">· 起手</span>';
-      return '<div class="tnode" style="'+(lock?'opacity:.6':'')+'"><div class="info">'+
-        '<div class="tn">'+(lock?'🔒 ':'')+nd.n+' <span style="color:var(--gold)">'+lv+'/'+nd.max+'</span></div>'+
-        '<div class="td">'+nd.d+'<br><span style="font-size:11.5px">'+mark+'</span></div></div>'+
-        '<button class="chipbtn '+(lv>0?'on':'')+'" '+(P.tp>0&&lv<nd.max&&!lock?'':'disabled')+' onclick="addTalent(\''+nd.id+'\')">加点</button></div>';
-    }).join(''); }).join('');
+    const used=talentUsed();
+    body+='<div class="pbar"><span class="st">可用阅历 <b style="color:#8fc7a8">'+xpAvail()+'</b></span>'+
+      '<span class="st">已点 <b>'+used+'</b> / '+TALENT_CAP+'</span>'+
+      '<span class="st">境界 <b>'+P.level+'</b> · 下一级差 '+(P.expNext-P.exp)+'</span>'+
+      '<button class="chipbtn" style="margin-left:auto" onclick="resetTalents()">重修 · '+RESPEC_COST+' 灵石</button></div>';
+    body+=talentTreeHTML();
+    body+='<div class="talhint">阅历 = 关卡战斗折算 + 通关发放 · 点珠子消耗阅历点亮 · 悬停看效果与前置 · 每支 6 枝 × 6 档 = 36 点，三支共 108 点 · 重修全额退还（收 '+RESPEC_COST+' 灵石）</div>';
   } else if(type==='gear'){
+    body+='<div class="sec">角色（换人即换立绘与属性，下一关生效）</div>';
+    body+=CHARACTERS.map(function(c){
+      let img=''; try{ const _s=IMG[c.id+'_atk']&&IMG[c.id+'_atk'][0]?IMG[c.id+'_atk']:IMG[c.id]; img=_s&&_s[0]?_s[0].src:''; }catch(e){}
+      const on=P.char===c.id;
+      return '<div class="tnode"><div class="info"><div class="tn"><img src="'+img+'" style="width:30px;height:30px;object-fit:contain;vertical-align:middle;margin-right:8px">'+
+        c.name+(on?' <span style="color:var(--gold)">✦ 使用中</span>':'')+'</div><div class="td">'+c.desc+' · 气血 '+c.hp+' · 移速 '+c.speed+'</div></div>'+
+        '<button class="chipbtn '+(on?'on':'')+'" '+(on?'disabled':'')+' onclick="pickChar(\''+c.id+'\',\'gear\')">'+(on?'已选':'换上')+'</button></div>';
+    }).join('');
     body+='<div class="sec">已穿戴</div>';
     for(const s in SLOTNAME){
       const id=P.equipped[s], g=id?gearById(id):null;
@@ -6106,11 +7444,26 @@ function openPanel(type, from){
             '<div class="td">'+r.d+' · '+r.c+' · 斩杀 '+r.kills+'</div></div></div>'; }).join('')
         : '<div style="color:var(--ink3);font-size:13.5px">还没有入榜，去无尽荒潮闯一闯</div>');
   } else if(type==='char'){
-    body+='<div class="sec">引路人</div>'+
-      '<div style="color:var(--ink2);font-size:13.5px;line-height:1.9;margin-bottom:6px">'+
-      '「荒潮之上，唯有行者能活。你要以谁之身入局？」</div>';
+    const dc=dailyConfig(), rn=anyRun();
+    const pd=rn? DIFFS.find(function(d){return d.id===rn.diff;}) : null;
+    body+='<div style="color:var(--ink2);font-size:13.5px;line-height:1.9;margin-bottom:10px">'+
+      '「荒潮之上，唯有行者能活。想知道什么，问我便是。」</div>';
+    /* 今日秘境 */
+    body+='<div class="sec">今日秘境</div>'+
+      '<div class="tnode" style="flex-wrap:wrap;border-color:'+(dc.done?'var(--line)':'var(--gold)')+'"><div class="info">'+
+      '<div class="tn">'+dc.level.name+' · '+dc.diff.name+(dc.done?'（今日已领赏）':'')+'</div>'+
+      '<div class="td">魔咒：'+dc.omens.map(function(o){return o.n+'（'+o.d+'）';}).join(' · ')+'</div></div>'+
+      '<button class="chipbtn on" onclick="startDaily()">'+(dc.done?'再战秘境':'进入秘境')+'</button></div>';
+    /* 行装 */
+    body+='<div class="sec">你的行装</div>'+
+      '<div class="tnode"><div class="info"><div class="tn">'+
+      (CHARACTERS.find(function(c){return c.id===P.char;})||CHARACTERS[0]).name+' · 境界 '+(P.level||1)+' 级</div>'+
+      '<div class="td">'+(rn? ('续局：'+(pd?pd.name+' ':'')+'第 '+rn.next+' 关')
+                            : ('尚无进行中的一局 · 最高通关第 '+Math.max(1,bestCleared())+' 关'))+
+      '　·　灵石 '+P.stone+'　·　阅历 '+xpAvail()+'</div></div>'+
+      '<button class="chipbtn" onclick="hubGoto(\'gear\')">去换装</button></div>';
+    /* 一句提示（每天换一句） */
     {
-      const dc=dailyConfig();
       const tips=[
         '今日秘境落在「'+dc.level.name+' · '+dc.diff.name+'」，魔咒：'+dc.omens.map(function(o){return o.n;}).join('、')+'。',
         '同一难度下，境界与法宝会一路带到后面每一关；阵亡或放弃才会重头。',
@@ -6123,15 +7476,14 @@ function openPanel(type, from){
       body+='<div class="sec">引路人说</div>'+
         '<div style="color:var(--gold);font-size:13.5px;line-height:1.9;margin-bottom:6px">「'+tips[hsh%tips.length]+'」</div>';
     }
-    body+='<div class="sec">切换角色（当前：'+(CHARACTERS.find(function(c){return c.id===P.char;})||CHARACTERS[0]).name+'）</div>';
-    body+=CHARACTERS.map(function(c){
-      let img=''; try{ img=IMG[c.id]&&IMG[c.id][0]?IMG[c.id][0].src:''; }catch(e){}
-      const on=P.char===c.id;
-      return '<div class="tnode"><div class="info"><div class="tn"><img src="'+img+'" style="width:30px;height:30px;object-fit:contain;vertical-align:middle;margin-right:8px">'+
-        c.name+(on?' <span style="color:var(--gold)">✦ 使用中</span>':'')+'</div><div class="td">'+c.desc+' · 气血 '+c.hp+' · 移速 '+c.speed+'</div></div>'+
-        '<button class="chipbtn '+(on?'on':'')+'" '+(on?'disabled':'')+' onclick="pickChar(\''+c.id+'\')">'+(on?'已选':'换她')+'</button></div>';
-    }).join('');
-    body+='<div style="color:var(--ink3);font-size:12.5px;margin-top:10px">※ 切换角色在下一次进入关卡时生效</div>';
+    /* 去哪 */
+    body+='<div class="sec">去哪</div><div style="display:flex;gap:8px;flex-wrap:wrap">'+
+      [['portal','挑战路口'],['gear','衣冠架 · 换装换人'],['shop','商铺'],['talent','天赋石碑']].map(function(v){
+        return '<button class="chipbtn" onclick="hubGoto(\''+v[0]+'\')">'+v[1]+'</button>';
+      }).join('')+'</div>';
+    body+='<div style="color:var(--ink3);font-size:12.5px;margin-top:10px">※ 换角色已挪到「衣冠架」（装备与道具）。</div>';
+  } else if(type==='hub'){
+    body+=hubPanelBody();
   } else if(type==='daily'){
     const c=dailyConfig();
     body+='<div class="sec">今日秘境</div>'+
@@ -6192,9 +7544,11 @@ function openPanel(type, from){
       '</div>';
   }
   if(type==='test') body+=testPanelBody();
-  el.innerHTML='<div class="mbrand" style="font-size:24px">'+({talent:'天 赋',gear:'装备与道具',shop:'商 铺',save:'存 档',diff:'挑 战 路 口',char:'引 路 人',daily:'秘 境',settings:'设 置',stats:'战 绩 碑',test:'测 试 路 口'}[type]||'')+'</div>'+body+
+  if(G && G.scene==='hub') G.paused=true;      /* 大厅里开面板要停步，否则人物在面板后面继续走 */
+  el.innerHTML='<div class="mbrand" style="font-size:24px">'+({talent:'天 赋',gear:'装备与道具',shop:'商 铺',save:'存 档',diff:'挑 战 路 口',char:'引 路 人',hub:'玄 关 一 览',daily:'秘 境',settings:'设 置',stats:'战 绩 碑',test:'测 试 路 口'}[type]||'')+'</div>'+body+
     '<div style="text-align:center;margin-top:24px"><button class="btn" onclick="panelBack()">返回</button></div>';
   el.classList.add('on');
+  if(type==='talent'){ talTipBind(); el.scrollTop=el.scrollHeight; }
 }
 function setQuality(v){ P.quality=v; saveProfile(); fitCanvas(); openPanel('settings',panelReturn); toast('画质：'+({low:'流畅',auto:'自动',high:'精细'}[v]||v)); }
 function setVol(v){ P.vol=v; saveProfile(); beep(660,0.1,'sine',0.05); openPanel('settings',panelReturn); }
@@ -6216,19 +7570,201 @@ function panelBack(){
   const el=document.getElementById('panelScreen'); if(el) el.classList.remove('on');
   if(panelReturn==='pause'){ panelReturn=null; openPause(); }
   else if(panelReturn==='test'){ panelReturn=null; closeTestPanel(); }
+  else if(G && G.scene==='hub'){ panelReturn=null; G.paused=false; }   /* 大厅：只关面板，留在玄关 */
   else { panelReturn=null; showMenu(); }
 }
 function nodeById(id){ for(const br of TALENTS){ const x=br.nodes.find(function(n){return n.id===id;}); if(x) return x; } return null; }
-function addTalent(id){ if(P.tp<=0){ toast('没有天赋点'); return; }
-  for(const br of TALENTS){ const nd=br.nodes.find(function(n){return n.id===id;});
-    if(!nd) continue;
-    if(tLv(id)>=nd.max){ toast('已满级'); return; }
-    if(nd.req && tLv(nd.req.id)<nd.req.lv){
-      const rq=nodeById(nd.req.id);
-      toast('需先点亮「'+(rq?rq.n:nd.req.id)+'」至 '+nd.req.lv+' 级'); return;
+/* 天赋面板一律读存档真实值（P.talents），不吃试炼的 TEST_T 覆盖，
+   否则试炼里"天赋全满"会把面板显示成已点满。 */
+function tOwn(id){ return (P && P.talents && P.talents[id]) || 0; }
+function talentUsed(){ let n=0; for(const br of TALENTS) for(const nd of br.nodes) n+=tOwn(nd.id); return n; }
+function nodeBr(id){ return String(id).split('_')[0]; }
+function brUsed(br){
+  const B=TALENTS.find(function(x){ return x.br===br; }); if(!B) return 0;
+  let k=0; for(const nd of B.nodes) k+=tOwn(nd.id); return k;
+}
+function reqOk(nd){
+  /* 本支已点门槛：整支是逐层向上长的 */
+  if(nd.need && brUsed(nodeBr(nd.id))<nd.need) return false;
+  if(!nd.reqs || !nd.reqs.length) return true;
+  const f=function(r){ return tOwn(r.id)>=r.lv; };
+  return nd.any ? nd.reqs.some(f) : nd.reqs.every(f);
+}
+function reqText(nd){
+  const ps=[];
+  if(nd.need) ps.push('本支已点 ≥ '+nd.need);
+  if(nd.reqs && nd.reqs.length){
+    ps.push((nd.any?'任一 ':'需 ')+nd.reqs.map(function(r){
+      const q=nodeById(r.id); return (q?q.n:r.id)+' '+r.lv+' 档';
+    }).join(nd.any?' / ':' + '));
+  }
+  return ps.length? ps.join(' · ') : '起手';
+}
+/* 已投入的阅历总额（用于重修退还） */
+function talSpentXp(){
+  let t=0;
+  for(const br of TALENTS) for(const nd of br.nodes){ const o=tOwn(nd.id); if(o) t+=(nd.cost||0)*o; }
+  return t;
+}
+function addTalent(id){
+  const nd=nodeById(id); if(!nd) return;
+  if(tOwn(id)>=nd.max){ toast('已点亮'); return; }
+  if(!reqOk(nd)){ toast('需先满足：'+reqText(nd)); return; }
+  const cost=nd.cost||0;
+  if(xpAvail()<cost){ toast('阅历不足（需 '+cost+'，当前 '+xpAvail()+'）'); return; }
+  P.talents[id]=tOwn(id)+1; P.xpSpent=(P.xpSpent||0)+cost;
+  saveProfile(); beep(880,0.1,'sine',0.04);
+  openPanel('talent');
+}
+/* 重修：全额退还已加的天赋点，收 50 灵石手续费（不销毁成长，只换一次重排机会） */
+const RESPEC_COST=50;
+function resetTalents(){
+  const used=talentUsed();
+  if(used<=0){ toast('尚未加点，无需重修'); return; }
+  const back=talSpentXp();
+  if(P.stone<RESPEC_COST){ toast('灵石不足（需 '+RESPEC_COST+'）'); return; }
+  if(!window.confirm('花费 '+RESPEC_COST+' 灵石重修天赋？\n已投入的 '+back+' 阅历将全部退还。')) return;
+  P.stone-=RESPEC_COST; P.talents={}; P.xpSpent=Math.max(0,(P.xpSpent||0)-back); saveProfile();
+  beep(520,0.16,'sine',0.05); toast('已重修 · 退还阅历 '+back);
+  openPanel('talent');
+}
+/* —— 天赋树渲染 v5 · 螺旋曼陀罗 ——
+   三支各抽一条阿基米德螺旋，从根源向外盘将近两圈，一支 36 点（6 族 × 6 档）全部落在螺旋上。
+   取点是「等弧长」而不是「等角度」：等角度的话内圈点距只有外圈的 1/3，中段必定叠字；
+   按弧长等分，内外点距完全一致，珠子才能一路保持同样大小。
+   三支起点各差 120°（上 / 右下 / 左下），共用一个根源。
+   全部用 SVG 画、坐标算死在 viewBox(900×900) 里等比缩放，
+   所以点击热区与提示气泡不会像 HTML 百分比定位那样在高 DPI 下错位。 */
+const TAL_SP={C:450, R0:92, R1:365, TURN:1.5, N:36, BEAD:14.5, VIEW:900};
+function talSpiral(a0){
+  const C=TAL_SP.C, R0=TAL_SP.R0, R1=TAL_SP.R1, TURN=TAL_SP.TURN, N=TAL_SP.N, M=1800;
+  const xs=[], ys=[], ls=[0];
+  for(let i=0;i<=M;i++){
+    const u=i/M, r=R0+(R1-R0)*u, a=a0+u*TURN*Math.PI*2;
+    xs.push(C+r*Math.cos(a)); ys.push(C+r*Math.sin(a));
+    if(i>0) ls.push(ls[i-1]+Math.hypot(xs[i]-xs[i-1], ys[i]-ys[i-1]));
+  }
+  const tot=ls[M], out=[];
+  for(let k=0;k<N;k++){
+    const tv=tot*k/(N-1);
+    let lo=0, hi=M;
+    while(hi-lo>1){ const m=(lo+hi)>>1; if(ls[m]<tv) lo=m; else hi=m; }
+    const f=(tv-ls[lo])/((ls[hi]-ls[lo])||1);
+    out.push([xs[lo]+(xs[hi]-xs[lo])*f, ys[lo]+(ys[hi]-ys[lo])*f]);
+  }
+  return out;
+}
+const TAL_FILL={atk:'#6d2318',def:'#1d4a34',gold:'#5d4816'};
+/* 珠子里的短数值：百分比去掉「%」和「+」，气血直接取整，够塞进 32px 的圆 */
+function talShort(k,v){
+  if(k==='hp') return String(Math.round(v));
+  const n=v*100;
+  return (Math.abs(n-Math.round(n))<0.06)?String(Math.round(n)):n.toFixed(1);
+}
+function beadSVG(nd,x,y,dia,br,rad){
+  rad=rad||15;
+  const lv=tOwn(nd.id), lock=!reqOk(nd);
+  const can=!lock && lv<nd.max && xpAvail()>=(nd.cost||0);
+  const on=lv>0;
+  const stroke=on?(br.lite||br.color):(can?'#c9a24a':br.color);
+  const fill=on?(TAL_FILL[br.br]||'#22252b'):(can?'rgba(201,162,74,.14)':(lock?'#191c22':'#14161b'));
+  const tc=on?(br.lite||'#ece7db'):(can?'#e0bb63':(lock?'rgba(236,231,219,.40)':'rgba(236,231,219,.66)'));
+  const tip=(nd.n+' · 第 '+nd.tier+' 档\n'+nd.dt+'\n消耗 '+(nd.cost||0)+' 阅历\n'+
+    (lock?'未解锁 · 需 '+reqText(nd):(on?'已点亮':'可点'))).replace(/"/g,'');
+  let g='<g class="talbead'+(lock?' lock':'')+'" data-tip="'+tip+'"'+
+    (lock?' opacity=".74"':'')+
+    (can?' onclick="addTalent(\''+nd.id+'\')" style="cursor:pointer"':'')+'>';
+  const xs=x.toFixed(1), ys=y.toFixed(1);
+  g+='<circle cx="'+xs+'" cy="'+ys+'" r="'+(rad*1.45).toFixed(1)+'" fill="transparent"/>';
+  /* 可点的珠子外面加一圈淡金环：金支的「未点」和「可点」色相太近，只靠描边分不出来 */
+  if(can) g+='<circle cx="'+xs+'" cy="'+ys+'" r="'+(rad+3.5).toFixed(1)+'" fill="none" stroke="#c9a24a" stroke-width="1" stroke-opacity=".32"/>';
+  /* 族首不用菱形：44.5° 旋转后沿枝条方向的占宽是珠子的 1.4 倍，
+     在 27~31px 的间距下必然和相邻珠子叠在一起。改成同尺寸的加粗圆环，
+     圆里放族名首字（汉字），跟放数字的档位丸一眼就能分开。 */
+  g+='<circle cx="'+xs+'" cy="'+ys+'" r="'+rad+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(dia?2.2:1.5)+'"'+
+     (lock?' stroke-opacity=".46"':'')+'/>';
+  g+='<text x="'+xs+'" y="'+ys+'" text-anchor="middle" dy=".34em" font-size="'+(dia?(rad>=14?11.5:10.5):(rad>=14?10.5:9.8))+'" fill="'+tc+'">'+
+     (dia?nd.n.charAt(0):talShort(nd.k,nd.v))+'</text>';
+  return g+'</g>';
+}
+function talentTreeHTML(){
+  const C=TAL_SP.C, R1=TAL_SP.R1;
+  /* 方位：上=伤害（朱砂最抓眼）/ 右下=防御（青）/ 左下=财智（金），三支各占 120° */
+  const ORD=['atk','def','gold'];
+  let s='<defs><radialGradient id="talGlow">'+
+    '<stop offset="0" stop-color="#c9a24a" stop-opacity=".22"/>'+
+    '<stop offset="1" stop-color="#c9a24a" stop-opacity="0"/></radialGradient></defs>';
+  s+='<circle cx="'+C+'" cy="'+C+'" r="'+(R1*0.94).toFixed(0)+'" fill="url(#talGlow)"/>';
+  /* 法阵骨架：两道外环把三支末端收进同一个圆，内环圈住根源 */
+  s+='<circle cx="'+C+'" cy="'+C+'" r="'+(R1+30)+'" fill="none" stroke="rgba(201,162,74,.13)" stroke-width="1.1"/>';
+  s+='<circle cx="'+C+'" cy="'+C+'" r="'+(R1+41)+'" fill="none" stroke="rgba(201,162,74,.055)"/>';
+  s+='<circle cx="'+C+'" cy="'+C+'" r="'+(TAL_SP.R0-22)+'" fill="none" stroke="rgba(236,231,219,.055)"/>';
+  for(let q=1;q<=3;q++){
+    const qr=TAL_SP.R0+(R1-TAL_SP.R0)*(0.20+0.22*q);
+    s+='<circle cx="'+C+'" cy="'+C+'" r="'+qr.toFixed(0)+'" fill="none" stroke="rgba(236,231,219,.035)" stroke-dasharray="2 7"/>';
+  }
+  let beads='', legend='';
+  ORD.forEach(function(id,k){
+    const br=TALENTS.filter(function(x){ return x.br===id; })[0]; if(!br) return;
+    const used=brUsed(id), tot=br.nodes.length, ratio=used/tot;
+    const a0=(k*120-90)*Math.PI/180, ux=Math.cos(a0), uy=Math.sin(a0);
+    const pts=talSpiral(a0);
+    /* 根源 → 螺旋起点的一小段引导线，三支才不会看着像「飘在圆里的三段弧」 */
+    s+='<line x1="'+(C+ux*32).toFixed(1)+'" y1="'+(C+uy*32).toFixed(1)+'" x2="'+(C+ux*(TAL_SP.R0-16)).toFixed(1)+'" y2="'+(C+uy*(TAL_SP.R0-16)).toFixed(1)+
+      '" stroke="'+br.color+'" stroke-width="2.2" stroke-linecap="round" opacity="'+(0.24+ratio*0.42).toFixed(2)+'"/>';
+    const d='M'+pts.map(function(p){ return p[0].toFixed(1)+','+p[1].toFixed(1); }).join(' L');
+    /* 三层叠画：外晕 / 主色 / 亮芯。已点越多整条越亮，远看就知道这支点了多少 */
+    s+='<path d="'+d+'" fill="none" stroke="'+br.color+'" stroke-width="14" stroke-linecap="round" stroke-linejoin="round" opacity="'+(0.07+ratio*0.17).toFixed(2)+'"/>';
+    s+='<path d="'+d+'" fill="none" stroke="'+br.color+'" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" opacity="'+(0.30+ratio*0.52).toFixed(2)+'"/>';
+    s+='<path d="'+d+'" fill="none" stroke="'+(br.lite||br.color)+'" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" opacity="'+(0.10+ratio*0.44).toFixed(2)+'"/>';
+    for(let fi=0;fi<6;fi++){
+      const ns=br.nodes.filter(function(x){ return x.fam===fi; }).sort(function(p,q){ return p.tier-q.tier; });
+      /* 族内再压一条短线（随该族点亮数变亮）：一族 6 档连成一段，族与族的分界一眼可见 */
+      const fp=pts.slice(fi*6, fi*6+6);
+      if(fp.length===6){
+        let fl=0; for(const x of ns) if(tOwn(x.id)>0) fl++;
+        s+='<path d="M'+fp.map(function(p){ return p[0].toFixed(1)+','+p[1].toFixed(1); }).join(' L')+
+          '" fill="none" stroke="'+(br.lite||br.color)+'" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" opacity="'+(0.05+fl/6*0.26).toFixed(2)+'"/>';
+      }
+      ns.forEach(function(nd,i){
+        const p=pts[fi*6+i]; if(!p) return;
+        beads+=beadSVG(nd, p[0], p[1], nd.tier===1, br, nd.tier===1?TAL_SP.BEAD*1.18:TAL_SP.BEAD);
+      });
     }
-    P.talents[id]=tLv(id)+1; P.tp--; saveProfile(); beep(880,0.1,'sine',0.04);
-    openPanel('talent'); return; } }
+    /* 支名与进度不进 SVG：三条螺旋已经盘满整个圆，支名摆到哪个方位都会压到别的支的珠子，
+       而且是「一支只在那个方位」的误导。改为树上方的一行图例，靠颜色对应。 */
+    legend+='<span class="tl" style="color:'+(br.lite||br.color)+'"><i style="background:'+br.color+'"></i>'+br.name.replace(/[^一-龥]/g,'')+
+      '<b>'+used+'</b><s>/'+tot+'</s></span>';
+  });
+  /* 根源：三支共用一点，写总已点数 */
+  const tot=talentUsed();
+  s+='<circle cx="'+C+'" cy="'+C+'" r="31" fill="#0f1115" stroke="#c9a24a" stroke-width="1.7"/>';
+  s+='<circle cx="'+C+'" cy="'+C+'" r="23.5" fill="none" stroke="rgba(201,162,74,.32)"/>';
+  s+='<text x="'+C+'" y="'+C+'" text-anchor="middle" dy=".34em" font-size="16.5" fill="#e0bb63" font-weight="600">'+tot+'</text>';
+  return '<div class="taltree2" id="talTree">'+
+    '<div class="talleg">'+legend+'</div>'+
+    '<svg class="talsvg" viewBox="0 0 '+TAL_SP.VIEW+' '+TAL_SP.VIEW+'" preserveAspectRatio="xMidYMid meet">'+s+beads+'</svg>'+
+    '<div class="taltip" id="talTip"></div></div>';
+}
+/* 悬停提示：SVG 里没有 ::after，用一层 HTML 气泡跟着鼠标走 */
+function talTipBind(){
+  const tree=document.getElementById('talTree'); if(!tree) return;
+  const svg=tree.querySelector('.talsvg'), tip=document.getElementById('talTip');
+  if(!svg||!tip||svg._tb) return;
+  svg._tb=1;
+  svg.addEventListener('mousemove',function(e){
+    const g=e.target.closest?e.target.closest('[data-tip]'):null;
+    if(!g){ tip.style.display='none'; return; }
+    tip.textContent=g.getAttribute('data-tip');
+    tip.style.display='block';
+    /* 用 fixed + 视口坐标：树容器是可以横向滚动的，absolute 气泡会跟着内容滚走 */
+    let x=e.clientX+16, y=e.clientY+18;
+    if(x+tip.offsetWidth>window.innerWidth-8) x=e.clientX-tip.offsetWidth-14;
+    if(y+tip.offsetHeight>window.innerHeight-8) y=Math.max(6,e.clientY-tip.offsetHeight-12);
+    tip.style.left=x+'px'; tip.style.top=y+'px';
+  });
+  svg.addEventListener('mouseleave',function(){ tip.style.display='none'; });
+}
 function equip(id){ const g=gearById(id); if(g){ P.equipped[g.slot]=id; saveProfile(); openPanel('gear'); } }
 function unequip(slot){ delete P.equipped[slot]; saveProfile(); openPanel('gear'); }
 function buyGear(id){ const g=gearById(id); if(!g||P.stone<g.price) return; P.stone-=g.price;
@@ -6604,7 +8140,7 @@ function openPause(){
       return '<div class="tnode"'+(r?' style="border-color:'+r.c+'"':'')+'><div class="info"><div class="tn">'+(r?('★ '+r.n):'惊天一剑')+'</div>'+
         '<div class="td">'+(r? (r.d+'　·　灵息 '+r.energy+'%') : ('把任意两门法宝练到 '+RES_NEED+' 级，绝招会变成组合技'))+'</div></div></div>'; })()+
     '<div class="sec">当前法宝（五级满级）</div>'+(ws||'<div style="color:var(--ink3)">尚未获得法宝</div>')+
-    '<div style="color:var(--ink3);font-size:12px;margin-top:10px">空格 冲刺（无敌 0.4 秒）· Q 蓄力绝招 · 1/2/3 道具</div>'+
+    '<div style="color:var(--ink3);font-size:12px;margin-top:10px">鼠标左键 出招（青锋剑长按蓄力）· 空格 冲刺 · Q 蓄力绝招 · 1/2/3 道具</div>'+
     '<div class="sec">时节（画面氛围）</div>'+
     '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+
       [['auto','随章节'],['spring','春'],['summer','夏'],['autumn','秋'],['winter','冬']].map(function(o){
