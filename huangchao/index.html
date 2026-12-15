@@ -1322,24 +1322,24 @@ window.enterEndless=enterEndless;
 /* ============ 四季 ============ */
 const SEASONS=[
   {id:'spring',n:'春',sub:'花信风',
-    base:'#0b0f0d', wash1:'rgba(126,178,146,.18)', wash2:'rgba(196,146,158,.07)',
-    grass:'rgba(168,212,180,.44)', pine:'#0d1a13', pineRim:'rgba(196,232,204,.30)',
-    pond:'rgba(168,206,188,.08)', fog:'rgba(198,226,206,', fogRgb:'198,226,206', fogA:[0.032,0.064], vig:0.50,
+    base:'#0a140f', wash1:'rgba(92,178,136,.34)', wash2:'rgba(170,158,180,.10)',
+    grass:'rgba(160,220,178,.50)', pine:'#0c1c14', pineRim:'rgba(190,238,206,.34)',
+    pond:'rgba(160,214,190,.12)', fog:'rgba(188,228,200,', fogRgb:'188,228,200', fogA:[0.045,0.095], vig:0.52,
     drop:'petal', dcolor:'#d09a94', dn:46, dvy:[10,26], dsway:12, dw:3.2, dh:1.7, dalpha:.45},
   {id:'summer',n:'夏',sub:'骤雨初歇',
-    base:'#080c10', wash1:'rgba(74,140,124,.22)', wash2:'rgba(110,168,190,.07)',
-    grass:'rgba(140,204,166,.46)', pine:'#0b1c15', pineRim:'rgba(178,230,196,.28)',
-    pond:'rgba(150,200,190,.10)', fog:'rgba(178,220,206,', fogRgb:'178,220,206', fogA:[0.040,0.082], vig:0.58,
+    base:'#08121c', wash1:'rgba(56,132,152,.34)', wash2:'rgba(90,160,196,.10)',
+    grass:'rgba(126,206,184,.50)', pine:'#0a1a1e', pineRim:'rgba(164,232,222,.32)',
+    pond:'rgba(140,204,214,.14)', fog:'rgba(150,208,214,', fogRgb:'150,208,214', fogA:[0.050,0.105], vig:0.60,
     drop:'firefly', dcolor:'#dbe57f', dn:34, dvy:[-10,-24], dsway:26, dw:2.4, dh:2.4, dalpha:.85},
   {id:'autumn',n:'秋',sub:'木叶尽脱',
-    base:'#0d0c0a', wash1:'rgba(166,124,74,.18)', wash2:'rgba(120,92,58,.08)',
-    grass:'rgba(198,168,110,.42)', pine:'#1a130c', pineRim:'rgba(232,200,150,.26)',
-    pond:'rgba(196,178,140,.08)', fog:'rgba(222,206,178,', fogRgb:'222,206,178', fogA:[0.030,0.062], vig:0.54,
+    base:'#16100a', wash1:'rgba(186,112,56,.34)', wash2:'rgba(140,90,44,.12)',
+    grass:'rgba(214,168,98,.48)', pine:'#1e140c', pineRim:'rgba(244,206,146,.34)',
+    pond:'rgba(206,176,124,.12)', fog:'rgba(234,198,150,', fogRgb:'234,198,150', fogA:[0.048,0.10], vig:0.56,
     drop:'leaf', dcolor:'#c9884a', dn:40, dvy:[22,46], dsway:40, dw:4.0, dh:2.2, dalpha:.55},
   {id:'winter',n:'冬',sub:'寒江独钓',
-    base:'#0a0d12', wash1:'rgba(140,172,206,.18)', wash2:'rgba(200,222,244,.09)',
-    grass:'rgba(196,214,232,.38)', pine:'#0e1620', pineRim:'rgba(214,232,248,.30)',
-    pond:'rgba(180,210,236,.10)', fog:'rgba(206,224,244,', fogRgb:'206,224,244', fogA:[0.042,0.086], vig:0.60,
+    base:'#0b1220', wash1:'rgba(126,164,216,.32)', wash2:'rgba(190,214,246,.12)',
+    grass:'rgba(200,222,244,.44)', pine:'#101c2a', pineRim:'rgba(224,240,252,.36)',
+    pond:'rgba(186,216,244,.16)', fog:'rgba(212,228,248,', fogRgb:'212,228,248', fogA:[0.055,0.11], vig:0.62,
     drop:'snow', dcolor:'#e6eef8', dn:58, dvy:[26,56], dsway:18, dw:2.2, dh:2.2, dalpha:.55},
 ];
 function resolveSeasonFor(lv){
@@ -5859,6 +5859,13 @@ function render(){
       ctx.fillText('残妖在此 '+Math.round(nd)+' 步', cx, cy+rr+24);
       ctx.restore();
     }
+  }
+  // 景深：屏幕上方一层季节色远雾（越靠上越浓，往下淡出）
+  {
+    const tf=ctx.createLinearGradient(0,0,0,VH*0.56);
+    tf.addColorStop(0,'rgba('+SS.fogRgb+',.13)');
+    tf.addColorStop(1,'rgba('+SS.fogRgb+',0)');
+    ctx.fillStyle=tf; ctx.fillRect(0,0,VW,VH*0.56);
   }
   // 暗角
   const vg=ctx.createRadialGradient(VW/2,VH/2,VH*0.42,VW/2,VH/2,VH*0.98);
