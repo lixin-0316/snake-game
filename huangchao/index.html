@@ -130,8 +130,18 @@
   .tbtn:active{background:rgba(184,64,47,.62)}
   #tbtnPause{left:16px;top:56px;width:58px;height:58px;font-size:13px}
   #tbtnDash{right:112px;bottom:22px}
-  #tbtnAct{right:118px;bottom:110px}
-  #tbtnUlt{right:24px;bottom:100px}
+  /* HC_V78：交互不再是常驻大按钮 —— 平时隐藏，走近可交互物时在物件旁浮现半透明「交互」文字 */
+  #tbtnAct{display:none;left:50%;top:50%;width:auto;height:auto;min-width:86px;padding:6px 15px;border-radius:18px;
+    font-size:14.5px;letter-spacing:5px;text-indent:5px;color:#ffe9b0;
+    background:rgba(8,9,11,.30);border:1px solid rgba(240,215,138,.50);
+    box-shadow:0 0 16px rgba(240,215,138,.16);transform:translate(-50%,-50%);
+    white-space:nowrap;animation:tactPulse 1.5s ease-in-out infinite}
+  #tbtnAct:active{background:rgba(184,64,47,.42);color:#fff6da}
+  @keyframes tactPulse{0%,100%{opacity:.58}50%{opacity:.9}}
+  /* HC_V78：绝招 = 与 PC 同一个灵息池（画布绘制）；DOM 只留不可见热区贴合池子，仅池满时可点 */
+  #tbtnUlt{right:22px;bottom:20px;width:84px;height:84px;pointer-events:none;
+    background:transparent;border:none;color:transparent;font-size:0}
+  #tbtnUlt.on{pointer-events:auto}
   /* 竖屏提示：横版作战在手机上横屏体验最佳 */
   #rotateTip{position:fixed;inset:0;z-index:90;display:none;flex-direction:column;align-items:center;justify-content:center;
     gap:15px;text-align:center;color:var(--ink);
@@ -214,7 +224,7 @@
     <div class="tbtn" id="tbtnPause">暂停</div>
     <div class="tbtn" id="tbtnDash">冲刺</div>
     <div class="tbtn" id="tbtnAct">交互</div>
-    <div class="tbtn" id="tbtnUlt">绝招</div>
+    <div class="tbtn" id="tbtnUlt" aria-label="绝招"></div>
   </div>
 </div>
 <div id="rotateTip">
@@ -262,6 +272,7 @@ function fitCanvas(){
     DPRS=s;
     const w=Math.round(VW*s), h=Math.round(VH*s);
     if(c.width!==w || c.height!==h){ c.width=w; c.height=h; }
+    if(typeof syncTouchPool==='function') syncTouchPool();   // HC_V78：画布缩放后重算灵息池位置
   }catch(e){}
 }
 window.addEventListener('resize', function(){ fitCanvas(); updateRotateTip(); });
@@ -938,8 +949,12 @@ function enterHub(){
   bgmSet('hub');
   teachOnce('hub',
     '<div class="teach-body">'+
-    '<b>WASD</b> 走动，走近物件按 <span class="key">E</span> 交互；先去正中那道 <b style="color:#c9a24a">挑战路口</b> 按 E 出关（15 关 / 5 档难度）。<br>'+
-    '<span style="color:var(--gold)">按 <span class="key">M</span> 开关声音。</span></div>');
+    (TOUCHUI?
+      '<b>左下摇杆</b> 走动，走近物件点物件旁浮现的 <b style="color:#c9a24a">交互</b>；先去正中那道 <b style="color:#c9a24a">挑战路口</b> 交互出关（15 关 / 5 档难度）。<br>'+
+      '<span style="color:var(--gold)">左上「暂停」里可开关设置与声音。</span></div>'
+    :
+      '<b>WASD</b> 走动，走近物件按 <span class="key">E</span> 交互；先去正中那道 <b style="color:#c9a24a">挑战路口</b> 按 E 出关（15 关 / 5 档难度）。<br>'+
+      '<span style="color:var(--gold)">按 <span class="key">M</span> 开关声音。</span></div>'));
 }
 /* ---------- 关内 ---------- */
 function enterLevel(levelId, diffId, dailyCfg){
@@ -1007,8 +1022,13 @@ function enterLevel(levelId, diffId, dailyCfg){
   if(!G.test) teachOnce('level',
     '<div class="teach-body">'+
     '清光地图上的 <b style="color:#b8402f">妖巢</b>，北方便亮起通往下一关的路口 —— 顶部有妖巢进度、目标提示与出口方向指引。<br>'+
-    '<b>按住左键</b> 出招（青锋剑<b style="color:#c9a24a">长按蓄力</b>），屏外的妖打不着；升级三选一，法宝五级觉醒质变。<br>'+
-    '<span class="key">空格</span> 冲刺（无敌 0.4 秒）· <span class="key">Q</span> 绝招 · <span class="key">1/2/3</span> 道具 · <span class="key">Esc</span> 暂停</div>', true);
+    (TOUCHUI?
+      '<b>按住画面</b> 出招（青锋剑<b style="color:#c9a24a">按住蓄力、松手斩出</b>），屏外的妖打不着；升级三选一，法宝五级觉醒质变。<br>'+
+      '「冲刺」无敌 0.4 秒 · 右下<b style="color:#c9a24a">灵息池</b>蓄满后点池子释放绝招 · 左上「暂停」暂停'
+    :
+      '<b>按住左键</b> 出招（青锋剑<b style="color:#c9a24a">长按蓄力</b>），屏外的妖打不着；升级三选一，法宝五级觉醒质变。<br>'+
+      '<span class="key">空格</span> 冲刺（无敌 0.4 秒）· <span class="key">Q</span> 绝招 · <span class="key">1/2/3</span> 道具 · <span class="key">Esc</span> 暂停')+
+    '</div>', true);
   if(G.sfx && !G.test) setTimeout(function(){ if(G&&G.scene==='level') toast('天象 · '+G.season.n+'：'+G.sfx.d); }, 1400);
   if(G.test){
     setTimeout(function(){ if(G && G.test) toast('木桩不倒，尽管出招　·　F2 调等级　·　F3 清零统计'); }, 300);
@@ -1817,12 +1837,48 @@ function toggleTouch(force){
   TOUCHUI=(typeof force==='boolean')?force:!TOUCHUI;
   const t=document.getElementById('touchUI'); if(t) t.style.display=TOUCHUI?'block':'none';
   if(P){ P.touch=TOUCHUI; saveProfile(); }
+  syncTouchPool();                                           /* HC_V78 */
   if(typeof force!=='boolean') openPanel('settings', panelReturn);
 }
 function applyTouchUI(){
   TOUCHUI=(P&&P.touch===true)||((!(P&&P.touch===false))&&isTouchDevice());
   const t=document.getElementById('touchUI'); if(t) t.style.display=TOUCHUI?'block':'none';
+  syncTouchPool();                                           /* HC_V78 */
   updateRotateTip();
+}
+/* HC_V78：触屏灵息池在画布逻辑坐标中的位置（由不可见热区 #tbtnUlt 反推，随画布缩放同步） */
+var TOUCHPOOL=null;
+function syncTouchPool(){
+  try{
+    const el=document.getElementById('tbtnUlt');
+    if(!TOUCHUI || !el){ TOUCHPOOL=null; return; }
+    const r=c.getBoundingClientRect(), b=el.getBoundingClientRect();
+    if(!r.width || !b.width || !b.height){ TOUCHPOOL=null; return; }
+    const k=VW/r.width;
+    TOUCHPOOL={cx:(b.left+b.width/2-r.left)*k, cy:(b.top+b.height/2-r.top)*k, R:(b.width/2)*k};
+  }catch(e){ TOUCHPOOL=null; }
+}
+/* HC_V78：触屏动态 UI —— 可交互物旁浮现半透明「交互」文字；灵息池满时开放点按热区 */
+var _tactOn=null, _tultOn=null;
+function syncTouchHud(){
+  try{
+    if(!TOUCHUI) return;
+    const act=document.getElementById('tbtnAct');
+    if(act){
+      const o=(G && !G.paused && !G.over && (G.scene==='hub'||G.scene==='level')) ? G.prompt : null;
+      if(o){
+        const sx=Math.max(9, Math.min(91, (o.x-G.cam.x)/VW*100));
+        const sy=Math.max(12, Math.min(91, (o.y+112-G.cam.y)/VH*100));
+        if(_tactOn!==true || act.style.display!=='flex'){ act.style.display='flex'; _tactOn=true; }
+        act.style.left=sx.toFixed(2)+'%'; act.style.top=sy.toFixed(2)+'%';
+      } else if(_tactOn!==false){ act.style.display='none'; _tactOn=false; }
+    }
+    const ult=document.getElementById('tbtnUlt');
+    if(ult){
+      const ready=!!(G && G.scene==='level' && !G.paused && !G.over && G.player && !G.player.charging && G.energy>=ultCost());
+      if(_tultOn!==ready){ ult.classList.toggle('on',ready); _tultOn=ready; }
+    }
+  }catch(e){}
 }
 /* 竖屏提示：手机竖持时横版体验差 → 提示旋转（可跳过，仅本次会话；进关时自动暂停防误伤） */
 let rotateSkip=false;
@@ -5480,29 +5536,30 @@ function drawChargeAura(p){
   ctx.shadowBlur=0;
   ctx.restore();
 }
-/* 准星：落在鼠标所指之处（触屏不画） */
+/* 准星：落在鼠标所指之处；HC_V78 触屏按住出招时也在触点显示落点环 */
 function drawAimMark(){
-  if(!G.aimOn || !G.aim || TOUCHUI) return;
+  if(!G.aimOn || !G.aim || (TOUCHUI && !G.hold)) return;
   const x=G.aim.x, y=G.aim.y;
   const sw=!!(G.weapons && G.weapons.sword);
   const hot=sw && G.hold && (G.charge||0)>=CHARGE_MIN;
   const cold=!!(G.cdShow && G.cdShow.left>0);
   const col=hot?'#fff3cc':(sw?(cold?'#c99a62':'#ffd873'):'#8fe0c0');
+  const _R=TOUCHUI?11:7;
   ctx.save();
-  ctx.globalAlpha=cold?0.46:0.68; ctx.strokeStyle=col; ctx.lineWidth=1.5;
-  ctx.beginPath(); ctx.arc(x,y,7,0,7); ctx.stroke();
-  ctx.globalAlpha=0.45;
+  ctx.globalAlpha=(cold?0.46:0.68)*(TOUCHUI?0.8:1); ctx.strokeStyle=col; ctx.lineWidth=TOUCHUI?2:1.5;
+  ctx.beginPath(); ctx.arc(x,y,_R,0,7); ctx.stroke();
+  ctx.globalAlpha=TOUCHUI?0.5:0.45;
   for(let i=0;i<4;i++){ const a=i*Math.PI/2+Math.PI/4;
     ctx.beginPath();
-    ctx.moveTo(x+Math.cos(a)*10, y+Math.sin(a)*10);
-    ctx.lineTo(x+Math.cos(a)*15, y+Math.sin(a)*15); ctx.stroke(); }
+    ctx.moveTo(x+Math.cos(a)*(_R+3), y+Math.sin(a)*(_R+3));
+    ctx.lineTo(x+Math.cos(a)*(_R+8), y+Math.sin(a)*(_R+8)); ctx.stroke(); }
   ctx.globalAlpha=0.9; ctx.fillStyle=col;
-  ctx.beginPath(); ctx.arc(x,y,1.6,0,7); ctx.fill();
+  ctx.beginPath(); ctx.arc(x,y,TOUCHUI?2.2:1.6,0,7); ctx.fill();
   /* 冷却环：外圈剩多少就画多少，转到空即「可出」。点了没反应时至少看得见原因 */
   if(cold){
     const f=Math.max(0,Math.min(1,G.cdShow.left/G.cdShow.total));
     ctx.globalAlpha=0.62; ctx.strokeStyle='#e0785a'; ctx.lineWidth=2.4;
-    ctx.beginPath(); ctx.arc(x,y,12.5,-Math.PI/2,-Math.PI/2+Math.PI*2*f); ctx.stroke();
+    ctx.beginPath(); ctx.arc(x,y,_R+(TOUCHUI?6.5:5.5),-Math.PI/2,-Math.PI/2+Math.PI*2*f); ctx.stroke();
   }
   ctx.restore();
 }
@@ -6073,7 +6130,7 @@ function render(){
   if(chg || G.energy>=ultCost()){
     ctx.textAlign='right'; ctx.font='700 11px "Kaiti SC",KaiTi,serif';
     ctx.fillStyle=chg?'#e6c877':'#f0d78a';
-    ctx.fillText(chg?('蓄力中 · '+ultName()):('灵息已满 · 按 Q 施展【'+ultName()+'】'), VW-18, 41);
+    ctx.fillText(chg?('蓄力中 · '+ultName()):(TOUCHUI?('灵息已满 · 点右下灵息池释放【'+ultName()+'】'):('灵息已满 · 按 Q 施展【'+ultName()+'】')), VW-18, 41);   // HC_V78b
   }
   const wp=objProgress();
   if(!G.test){
@@ -6127,7 +6184,7 @@ function render(){
   // 暂停提示
   ctx.textAlign='left'; ctx.font='10.5px "Kaiti SC",KaiTi,serif'; ctx.fillStyle='#8d877c';
   /* HC_MANUAL_ATK_V3：出招方式改了，HUD 常驻一行提示（老存档读过旧引导也看得到） */
-  if(TOUCHUI) ctx.fillText('按住画面出招 · 长按蓄力', 16, VH-14);
+  if(TOUCHUI){ ctx.textAlign='center'; ctx.fillText('点按画面出招 · 青锋剑按住蓄力、松手斩出', VW/2, VH-16); ctx.textAlign='left'; }   // HC_V78b：避开摇杆遮挡
   else ctx.fillText('左键 出招 · 按住 连发 · 长按 蓄力　·　Esc 暂停', 16, VH-14);
   // 妖王血条（墨）
   const boss=G.enemies.find(e=>e.boss);
@@ -6231,16 +6288,21 @@ function render(){
   ctx.fillStyle='#f2ecdd'; ctx.beginPath(); ctx.arc(mx+p.x*k,my+p.y*k,3,0,7); ctx.fill();
   ctx.strokeStyle='rgba(236,231,219,.22)'; ctx.strokeRect(mx+G.cam.x*k,my+G.cam.y*k,VW*k,VH*k);
 
-  // ===== 绝招指示器：贴在小地图左侧的圆环 =====
+  // ===== 绝招指示器：灵息池（PC：小地图左侧圆环；触屏 HC_V78：右下角同款池子，蓄满后点池子释放） =====
   {
     const _uc=Math.max(1,ultCost());
     const _k=chg?Math.min(1,p.chargeT/p.chargeDur):Math.min(1,G.energy/_uc);
     const _ready=!chg && G.energy>=_uc;
-    const _R=TOUCHUI?28:34, cxx=mx-_R-16, cyy=my+mm/2;
+    let _R=34, cxx=mx-_R-16, cyy=my+mm/2;
+    if(TOUCHUI){
+      if(TOUCHPOOL){ _R=TOUCHPOOL.R; cxx=TOUCHPOOL.cx; cyy=TOUCHPOOL.cy; }
+      else { _R=42; cxx=VW-66; cyy=VH-62; }
+    }
+    const _lw=TOUCHUI?Math.max(6,_R*0.16):6.5, _arcR=_R-(TOUCHUI?Math.max(9,_R*0.24):5.5);
     // 底盘
     ctx.beginPath(); ctx.arc(cxx,cyy,_R,0,7);
     ctx.fillStyle='rgba(8,9,11,.80)'; ctx.fill();
-    ctx.strokeStyle='rgba(236,231,219,.20)'; ctx.lineWidth=2; ctx.stroke();
+    ctx.strokeStyle=_ready?'rgba(240,215,138,.55)':'rgba(236,231,219,.20)'; ctx.lineWidth=2; ctx.stroke();
     // 充满时背后光晕
     if(_ready){
       const _pu=0.5+0.5*Math.sin(G.t*6);
@@ -6251,9 +6313,9 @@ function render(){
     }
     // 进度弧（12 点起顺时针）
     const _a0=-Math.PI/2;
-    ctx.beginPath(); ctx.arc(cxx,cyy,_R-5.5,_a0,_a0+Math.PI*2*_k);
+    ctx.beginPath(); ctx.arc(cxx,cyy,_arcR,_a0,_a0+Math.PI*2*_k);
     ctx.strokeStyle=chg?'#e6c877':(_ready?'#f0d78a':'#9a9184');
-    ctx.lineWidth=6.5; ctx.lineCap='round'; ctx.stroke(); ctx.lineCap='butt';
+    ctx.lineWidth=_lw; ctx.lineCap='round'; ctx.stroke(); ctx.lineCap='butt';
     // 充满脉冲环
     if(_ready){
       const _pu2=0.5+0.5*Math.sin(G.t*6);
@@ -6262,21 +6324,28 @@ function render(){
       ctx.beginPath(); ctx.arc(cxx,cyy,_R+2+_pu2*5,0,7); ctx.stroke();
       ctx.globalAlpha=1;
     }
-    // 中心 Q
+    // 中心字：PC=Q / 触屏=绝（HC_V78）
     ctx.textAlign='center';
-    ctx.font='700 '+(TOUCHUI?17:20)+'px STKaiti,KaiTi,serif';
+    ctx.font='700 '+(TOUCHUI?Math.round(_R*0.56):20)+'px STKaiti,KaiTi,serif';
     ctx.fillStyle=_ready?'#fff6da':(chg?'#e6c877':'#8d877c');
     if(_ready){ ctx.shadowColor='rgba(240,215,138,.95)'; ctx.shadowBlur=14; }
-    ctx.fillText('Q',cxx,cyy+6);
+    ctx.fillText(TOUCHUI?'绝':'Q',cxx,cyy+(TOUCHUI?Math.round(_R*0.12):6));
     ctx.shadowBlur=0;
     // 百分比
-    ctx.font='700 9.5px sans-serif';
+    ctx.font='700 '+(TOUCHUI?Math.round(_R*0.28):9.5)+'px sans-serif';
     ctx.fillStyle=_ready?'#f0d78a':'#8d877c';
-    ctx.fillText(Math.floor(_k*100)+'%',cxx,cyy+18);
-    // 名称 / 已满
-    ctx.font='10.5px "Kaiti SC",KaiTi,serif';
-    ctx.fillStyle=_ready?'#f0d78a':'#8d877c';
-    ctx.fillText(_ready?'灵息已满':ultName(),cxx,cyy+_R+14);
+    ctx.fillText(Math.floor(_k*100)+'%',cxx,cyy+(TOUCHUI?Math.round(_R*0.48):18));
+    // 名称 / 已满（触屏写在池子上方，右边缘夹紧防裁切）
+    ctx.font=(TOUCHUI?Math.round(_R*0.30):10.5)+'px "Kaiti SC",KaiTi,serif';
+    if(TOUCHUI){
+      const _lbl=_ready?'灵息已满 · 点按释放':('灵息池 · '+ultName());
+      const _half=ctx.measureText(_lbl).width/2;
+      ctx.fillStyle=_ready?'#f0d78a':'#9a9184';
+      ctx.fillText(_lbl, Math.min(cxx, VW-10-_half), cyy-_R-9);
+    } else {
+      ctx.fillStyle=_ready?'#f0d78a':'#8d877c';
+      ctx.fillText(_ready?'灵息已满':ultName(),cxx,cyy+_R+14);
+    }
     ctx.textAlign='left';
   }
 
@@ -6372,6 +6441,7 @@ function render(){
   if(G.flash>0){ ctx.fillStyle='rgba(255,252,240,'+(G.flash*0.6).toFixed(3)+')'; ctx.fillRect(0,0,VW,VH); G.flash*=0.85; if(G.flash<0.02)G.flash=0; }
   // 慢镜金闪（妖王伏诛，v77）
   if(G.slowT>0 && G.slowMax){ const _sk=Math.max(0,Math.min(1,G.slowT/G.slowMax)); ctx.fillStyle='rgba(255,236,190,'+(_sk*_sk*0.18).toFixed(3)+')'; ctx.fillRect(0,0,VW,VH); }
+  if(TOUCHUI) syncTouchHud();   // HC_V78：触屏动态 UI（交互文字跟随物件 / 灵息池满时开放点按热区）
 }
 function fmt(s){ const m=Math.floor(s/60),ss=Math.floor(s%60); return m>0?m+':'+String(ss).padStart(2,'0'):ss+'s'; }
 function fmtInt(n){ n=Math.round(n)||0; return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
@@ -7214,7 +7284,7 @@ function drawAltar(){
   ctx.fillText(used?'祭坛（已供奉）':a.name, a.x, a.y+46);
   if(near && !used){
     ctx.font='700 12px "Kaiti SC",KaiTi,serif'; ctx.fillStyle='#e6c877';
-    ctx.fillText('［E］'+a.hint, a.x, a.y+65);
+    ctx.fillText((TOUCHUI?'':'［E］')+a.hint, a.x, a.y+65);   // HC_V78
   }
   ctx.shadowBlur=0; ctx.textAlign='left';
   ctx.restore();
@@ -7313,7 +7383,7 @@ function drawHubObj(o){
   ctx.fillStyle=near?'#fff':o.color; ctx.fillText(o.name, o.x, o.y+64);
   if(near){
     ctx.font='700 12px "Kaiti SC",KaiTi,serif'; ctx.fillStyle='#e6c877';
-    ctx.fillText('［E］'+o.hint, o.x, o.y+84);
+    ctx.fillText((TOUCHUI?'':'［E］')+o.hint, o.x, o.y+84);   // HC_V78
   }
   ctx.shadowBlur=0; ctx.textAlign='left';
   ctx.restore();
@@ -7544,7 +7614,7 @@ function drawHub(SS){
   // 指引
   ctx.textAlign='center'; ctx.font='12.5px "Kaiti SC",KaiTi,serif'; ctx.fillStyle='rgba(180,174,161,.85)';
   ctx.shadowColor='rgba(0,0,0,.9)'; ctx.shadowBlur=8;
-  ctx.fillText('WASD 行走 · 走到石碑/路口前按 E 交互 · Tab 开玄关一览', WW/2, R.y+R.h+52);
+  ctx.fillText(TOUCHUI? '左下摇杆 行走 · 走近石碑/路口，点物件旁浮现的「交互」' : 'WASD 行走 · 走到石碑/路口前按 E 交互 · Tab 开玄关一览', WW/2, R.y+R.h+52);
   ctx.shadowBlur=0; ctx.textAlign='left';
 }
 /* 玩家身前的物件（y 更大）在人物之后画，形成前后遮挡 */
@@ -7846,7 +7916,10 @@ function showStart(){
       '<button class="chipbtn '+(muted?'':'on')+'" style="margin-left:10px" data-mute-label="" onclick="toggleMute()">'+muteLabel()+'</button>'+
       '<button class="chipbtn" style="margin-left:10px" onclick="openPanel(\'save\')">存档备份</button>'+
       '<button class="chipbtn" style="margin-left:10px" onclick="resetProfile()">重置存档</button></div>'+
-    '<div class="start-tips">大厅内：WASD 行走 · 走到石碑前按 <span class="key">E</span> 交互<br>战斗中：<b>鼠标左键</b> 出招（青锋剑长按蓄力）· <span class="key">空格</span> 冲刺（<b style="color:#c9a24a">无敌 0.4 秒</b>）· <span class="key">Q</span> 蓄力绝招 · <span class="key">1</span><span class="key">2</span><span class="key">3</span> 道具 · <span class="key">Esc</span> 暂停</div>';
+    (TOUCHUI?
+      '<div class="start-tips">大厅内：左下摇杆行走 · 走近石碑/路口，点物件旁浮现的「交互」<br>战斗中：<b>按住画面</b> 出招（青锋剑按住蓄力、松手斩出）· 右下「冲刺」（<b style="color:#c9a24a">无敌 0.4 秒</b>）· 右下<b style="color:#c9a24a">灵息池</b>蓄满后点池子放绝招 · 左上「暂停」</div>'
+    :
+      '<div class="start-tips">大厅内：WASD 行走 · 走到石碑前按 <span class="key">E</span> 交互<br>战斗中：<b>鼠标左键</b> 出招（青锋剑长按蓄力）· <span class="key">空格</span> 冲刺（<b style="color:#c9a24a">无敌 0.4 秒</b>）· <span class="key">Q</span> 蓄力绝招 · <span class="key">1</span><span class="key">2</span><span class="key">3</span> 道具 · <span class="key">Esc</span> 暂停</div>')+
   el.classList.add('on');
 }
 function showMenu(){ showStart(); }
@@ -8148,7 +8221,7 @@ function openPanel(type, from){
       '<div class="td">当前 '+(DPRS).toFixed(2)+'x · 设备像素比 '+(window.devicePixelRatio||1)+'　（高分屏选「精细」最清楚，掉帧选「流畅」）</div></div>'+
       ['low','auto','high'].map(function(v){ return '<button class="chipbtn '+(q===v?'on':'')+'" onclick="setQuality(\''+v+'\')">'+({low:'流畅',auto:'自动',high:'精细'}[v])+'</button>'; }).join('')+'</div>';
     body+='<div class="tnode"><div class="info"><div class="tn">触屏操作</div>'+
-      '<div class="td">手机 / 平板显示虚拟摇杆与冲刺、绝招、交互按钮（当前<b style="color:var(--gold)">'+(TOUCHUI?'已开':'已关')+'</b>）</div></div>'+
+      '<div class="td">手机 / 平板显示虚拟摇杆、冲刺与右下灵息池（蓄满点按池子释放绝招）；交互文字只在该交互的物件旁半透明浮现（当前<b style="color:var(--gold)">'+(TOUCHUI?'已开':'已关')+'</b>）</div></div>'+
       '<button class="chipbtn" onclick="toggleTouch()">'+(TOUCHUI?'关闭':'开启')+'</button></div>';
     const _sk=(typeof P.shakeScale==='number')?P.shakeScale:1;
     body+='<div class="tnode" style="flex-wrap:wrap"><div class="info"><div class="tn">屏幕震动</div>'+
