@@ -65,6 +65,14 @@
   .stat-row b{color:var(--ink);font-family:"STKaiti",serif;font-size:20px}
   /* menu / result / panel */
   .overlay.wide{align-items:stretch;justify-content:flex-start;overflow-y:auto;padding:22px 26px;text-align:left}
+  /* HC_V79：面板滚动条改细、弱化；开始页彻底不显示滚动条（内容已收紧到不溢出，极端小窗仍可滑动） */
+  .overlay.wide{scrollbar-width:thin;scrollbar-color:rgba(236,231,219,.24) transparent}
+  .overlay.wide::-webkit-scrollbar{width:7px;height:7px}
+  .overlay.wide::-webkit-scrollbar-track{background:transparent}
+  .overlay.wide::-webkit-scrollbar-thumb{background:rgba(236,231,219,.22);border-radius:4px}
+  .overlay.wide::-webkit-scrollbar-thumb:hover{background:rgba(236,231,219,.36)}
+  #menuScreen{scrollbar-width:none;-ms-overflow-style:none}
+  #menuScreen::-webkit-scrollbar{width:0;height:0;display:none}
   .mbrand{font-family:"STKaiti","KaiTi",serif;font-size:30px;letter-spacing:.44em;color:var(--ink);text-align:center;
     text-shadow:0 0 24px rgba(236,231,219,.26)}
   .pbar{display:flex;gap:16px;align-items:center;flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:3px;padding:12px 16px;margin:12px 0 16px}
@@ -163,20 +171,20 @@
            --v:clamp(.95px, calc(var(--u) * .78), 1.7px)}
 
     /* —— 开始页：内容垂直居中并撑满画面 —— */
-    #menuScreen{padding:calc(12 * var(--u)) calc(20 * var(--u))}
+    #menuScreen{padding:calc(10 * var(--u)) calc(20 * var(--u))}
     #menuScreen > :first-child{margin-top:auto}
     #menuScreen > :last-child{margin-bottom:auto}
     #menuScreen .mbrand{font-size:calc(30 * var(--u));letter-spacing:.42em;text-indent:.42em}
-    #menuScreen .start-desc{font-size:calc(14.4 * var(--u));line-height:2.0;
-      max-width:calc(648 * var(--u));margin:calc(12 * var(--u)) auto 0;text-align:left}
-    #menuScreen .start-stats{margin-top:calc(15 * var(--u));gap:calc(15 * var(--u));font-size:calc(13.4 * var(--u))}
+    #menuScreen .start-desc{font-size:calc(14.4 * var(--u));line-height:1.94;
+      max-width:calc(648 * var(--u));margin:calc(9 * var(--u)) auto 0;text-align:left}
+    #menuScreen .start-stats{margin-top:calc(11 * var(--u));gap:calc(15 * var(--u));font-size:calc(13.4 * var(--u))}
     #menuScreen .start-stats b{font-size:calc(18.5 * var(--u))}
-    #menuScreen .start-cta{text-align:center;margin-top:calc(17 * var(--u))}
+    #menuScreen .start-cta{text-align:center;margin-top:calc(12 * var(--u))}
     #menuScreen .start-cta .btn{margin-top:0;padding:calc(9 * var(--u)) calc(30 * var(--u));font-size:calc(16 * var(--u))}
-    #menuScreen .start-btns{text-align:center;margin-top:calc(12 * var(--u))}
+    #menuScreen .start-btns{text-align:center;margin-top:calc(9 * var(--u))}
     #menuScreen .start-btns .chipbtn{padding:calc(6 * var(--u)) calc(12 * var(--u));font-size:calc(13.2 * var(--u))}
     #menuScreen .start-tips{text-align:center;color:var(--ink3);font-size:calc(12.4 * var(--u));
-      margin-top:calc(12 * var(--u));line-height:1.95}
+      margin-top:calc(9 * var(--u));line-height:1.8}
     #menuScreen .key{font-size:calc(12.4 * var(--u));padding:0 calc(6 * var(--u))}
 
     /* —— 新手引导页：同样居中并随画布放大 —— */
@@ -7919,8 +7927,8 @@ function showStart(){
     (TOUCHUI?
       '<div class="start-tips">大厅内：左下摇杆行走 · 走近石碑/路口，点物件旁浮现的「交互」<br>战斗中：<b>按住画面</b> 出招（青锋剑按住蓄力、松手斩出）· 右下「冲刺」（<b style="color:#c9a24a">无敌 0.4 秒</b>）· 右下<b style="color:#c9a24a">灵息池</b>蓄满后点池子放绝招 · 左上「暂停」</div>'
     :
-      '<div class="start-tips">大厅内：WASD 行走 · 走到石碑前按 <span class="key">E</span> 交互<br>战斗中：<b>鼠标左键</b> 出招（青锋剑长按蓄力）· <span class="key">空格</span> 冲刺（<b style="color:#c9a24a">无敌 0.4 秒</b>）· <span class="key">Q</span> 蓄力绝招 · <span class="key">1</span><span class="key">2</span><span class="key">3</span> 道具 · <span class="key">Esc</span> 暂停</div>')+
-  el.classList.add('on');
+      '<div class="start-tips">大厅内：WASD 行走 · 走到石碑前按 <span class="key">E</span> 交互<br>战斗中：<b>鼠标左键</b> 出招（青锋剑长按蓄力）· <span class="key">空格</span> 冲刺（<b style="color:#c9a24a">无敌 0.4 秒</b>）· <span class="key">Q</span> 蓄力绝招 · <span class="key">1</span><span class="key">2</span><span class="key">3</span> 道具 · <span class="key">Esc</span> 暂停</div>');
+  el.classList.add('on');   /* HC_V79：原先此行前多了个 '+'，把 classList.add 的返回值 undefined 拼进 innerHTML */
 }
 function showMenu(){ showStart(); }
 /* 旧关卡列表界面已废弃（改为大厅式框架） */
