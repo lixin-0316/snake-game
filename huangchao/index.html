@@ -995,6 +995,12 @@ function enterLevel(levelId, diffId, dailyCfg){
     const prev=loadRun(df.id, lv.idx);
     if(prev) applyRun(prev);
   }
+  /* HC_V81：无尽荒潮也逐层继承 —— settle 通关时把本层结束状态存进 P.endlessRun（floor=f+1），
+     进下一层/重闯本层时按层号取回；不再每层把境界/法宝/属性清空重来。 */
+  if(!dailyCfg && endCfg && !G.test){
+    const _er=(P && P.endlessRun && P.endlessRun.floor===endCfg.floor) ? P.endlessRun : null;
+    if(_er) applyRun(_er);
+  }
   WW=lv.size; WH=lv.size;
   if(G.test){ WW=WH=1200; }                 // 试炼场固定场地：不跑远路
   G.season=resolveSeasonFor(lv);
@@ -1359,6 +1365,7 @@ function endlessLevel(f){
 function enterEndless(floor){
   if(!P) loadProfile();
   const f=Math.max(1, floor|0);
+  if(f===1 && P.endlessRun) delete P.endlessRun;   /* HC_V81_BTN：从第 1 层重来 = 清掉旧的无尽进度快照 */
   _endlessLv=endlessLevel(f);
   enterLevel(_endlessLv.id, DIFFS[2].id, null);
   last=performance.now();
@@ -1597,9 +1604,13 @@ function castUlt(){
   if(!G||G.scene!=='level'||G.paused||G.over||G.goalDone) return;
   const p=G.player;
   if(p.charging) return;                 // 已在蓄力
-  if(p.atkT>0) return;                   // 出招中不能起手
+  /* HC_V81：原先 `if(p.atkT>0) return;` 会把「点一下鼠标出剑后立刻按 Q」静默吞掉
+     （点按出招后 0.26s 内 Q 都没反应，玩家读作大招用不了）。改为打断收招直接起绝招；
+     青锋剑按住蓄力中按 Q 也直接转绝招，松手不再补刀。 */
   const rx=activeResonance(), need=rx? rx.energy : 100;
   if(G.energy<need){ toast('灵息不足（需 '+need+'%）'); return; }
+  if(p.atkT>0) p.atkT=0;
+  if(G.hold || (G.charge||0)>0){ G.hold=false; G.charge=0; G.pend=null; }
   G.ultRes=rx? rx.id : null;
   p.charging=true; p.chargeT=0; p.chargeDur=rx?1.05:0.78;
   playSfx('ult');
@@ -7813,6 +7824,13 @@ function settle(won){
     else if(!won && G.runBase) setRun(G.runBase);      // 阵亡：留在本关（保留进关时的境界/法宝）
     else delRun(G.df.id);                              // 通关第 15 关 → 本局完成
   }
+  /* HC_V81：无尽 —— 通关把当前状态存为下一层起点；阵亡/中途放弃不动快照，重闯本层回到本层起点 */
+  if(G.endless){
+    if(won && P){
+      const _en=runSnapshot();
+      if(_en){ _en.floor=(G.endless.floor||1)+1; P.endlessRun=_en; }
+    }
+  }
   P.stone+=stone;
   if(P.stats){
     P.stats.runs++; if(won) P.stats.winRuns++;
@@ -8185,12 +8203,18 @@ function openPanel(type, from){
       '<div class="tnode" style="flex-wrap:wrap;border-color:var(--cinnabar)"><div class="info">'+
       '<div class="tn">无限层数 · 每层妖势递增 · 每 5 层妖王镇守</div>'+
       '<div class="td">不占闯关进度，只记最远层数（当前最远 <b style="color:var(--gold)">'+Math.max(P.bestEndless||0,0)+'</b> 层）</div></div>'+
-      '<button class="chipbtn on" style="margin-left:8px" onclick="enterEndless('+Math.max(1,(P.bestEndless||0)+1)+')">'+
-        ((P.bestEndless||0)>0? '继续挑战 · 第 '+((P.bestEndless||0)+1)+' 层' : '入潮 · 第 1 层')+'</button>'+
-      ((P.bestEndless||0)>0? '<button class="chipbtn" style="margin-left:8px" onclick="enterEndless(1)">从第 1 层重来</button>' : '')+
+      (function(){                                    /* HC_V81_BTN：有存着的无尽进度就回到那一层（继承状态），否则按最远层数开新层 */
+        const _has=!!(P.endlessRun && P.endlessRun.floor>0);
+        const _ef=_has? P.endlessRun.floor : Math.max(1,(P.bestEndless||0)+1);
+        return '<button class="chipbtn on" style="margin-left:8px" onclick="enterEndless('+_ef+')">'+
+          (_has? ('继续挑战 · 第 '+_ef+' 层（境界 '+(P.endlessRun.lv||1)+'）')
+               : ((P.bestEndless||0)>0? '继续挑战 · 第 '+_ef+' 层' : '入潮 · 第 1 层'))+'</button>'+
+          ((P.bestEndless||0)>0 || _has ? '<button class="chipbtn" style="margin-left:8px" onclick="enterEndless(1)">从第 1 层重来</button>' : '');
+      })()+
       '</div>'+
       '<div style="color:var(--ink3);font-size:12.5px;margin-top:10px">※ 关卡内需自己寻找妖巢清剿，清完北方会出现通往下一关的路口<br>'+
-      '※ 同一难度下，<b style="color:var(--gold)">境界与法宝会一路延续到后面每一关</b>；阵亡或中途放弃<b style="color:var(--gold)">不会清空本局</b>，回到本关起点重打即可；不同难度各自独立</div>'+
+      '※ 同一难度下，<b style="color:var(--gold)">境界与法宝会一路延续到后面每一关</b>；阵亡或中途放弃<b style="color:var(--gold)">不会清空本局</b>，回到本关起点重打即可；不同难度各自独立<br>'+
+      '※ 无尽荒潮同样<b style="color:var(--gold)">逐层继承</b>：上一层结束时的境界、法宝、属性与灵息直接带进下一层；阵亡重闯本层回到本层起点</div>'+
       '<div class="sec">无尽榜 · 前十</div>'+
       ((P.endlessBoard&&P.endlessBoard.length)
         ? P.endlessBoard.map(function(r,i){ return '<div class="tnode"'+(i===0?' style="border-color:var(--gold)"':'')+'>'+
