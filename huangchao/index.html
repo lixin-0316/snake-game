@@ -9122,13 +9122,15 @@ MB.prototype.buf=function(){ return { v:new Float32Array(this.v), n:this.v.lengt
 
 function addSphere(mb,c,r,lat,lon,col,opt){
   opt=opt||{};
-  var sx=opt.sx||1, sy=opt.sy||1, sz=opt.sz||1, filt=opt.filter;
+  var sx=opt.sx||1, sy=opt.sy||1, sz=opt.sz||1, filt=opt.filter, map=opt.map;
   var P=[];
   for(var i=0;i<=lat;i++){
     var th=Math.PI*i/lat, st=Math.sin(th), ct=Math.cos(th), row=[];
     for(var j=0;j<=lon;j++){
       var ph=Math.PI*2*j/lon;
-      row.push([ c[0]+st*Math.cos(ph)*r*sx, c[1]+ct*r*sy, c[2]+st*Math.sin(ph)*r*sz ]);
+      var vx=st*Math.cos(ph)*r*sx, vy=ct*r*sy, vz=st*Math.sin(ph)*r*sz;
+      if(map){ var mv=map(vx,vy,vz); vx=mv[0]; vy=mv[1]; vz=mv[2]; }
+      row.push([ c[0]+vx, c[1]+vy, c[2]+vz ]);
     }
     P.push(row);
   }
@@ -9190,69 +9192,93 @@ var PALETTES={
   hero:{ robe:[0.12,0.50,0.37], robeHi:[0.20,0.64,0.47], robeDk:[0.06,0.30,0.24], collar:[0.90,0.90,0.84],
     sash:[0.08,0.19,0.23], gold:[0.84,0.69,0.33], pants:[0.21,0.26,0.34], boot:[0.10,0.11,0.16], bootTrim:[0.66,0.55,0.30],
     cape:[0.63,0.20,0.15], capeIn:[0.38,0.12,0.10], capeTrim:[0.88,0.72,0.35],
-    skin:[0.96,0.81,0.65], hair:[0.08,0.08,0.11], hairHi:[0.22,0.22,0.29], band:[0.14,0.53,0.40],
+    skin:[0.95,0.80,0.65], hair:[0.08,0.08,0.11], hairHi:[0.22,0.22,0.29], band:[0.14,0.53,0.40],
     steel:[0.80,0.85,0.90], steelHi:[0.95,0.98,1.0], grip:[0.30,0.10,0.08], tassel:[0.84,0.23,0.16],
     eye:[0.08,0.07,0.10], brow:[0.09,0.08,0.10], mouth:[0.66,0.40,0.36],
     flags:{ ribbons:true, pony:true } },
   sword:{ robe:[0.78,0.84,0.90], robeHi:[0.94,0.97,1.0], robeDk:[0.48,0.59,0.72], collar:[0.18,0.34,0.54],
     sash:[0.16,0.30,0.50], gold:[0.70,0.80,0.92], pants:[0.26,0.35,0.48], boot:[0.12,0.14,0.20], bootTrim:[0.66,0.78,0.92],
     cape:[0.25,0.48,0.76], capeIn:[0.13,0.25,0.44], capeTrim:[0.82,0.91,0.99],
-    skin:[0.97,0.83,0.70], hair:[0.09,0.09,0.13], hairHi:[0.25,0.26,0.35], band:[0.28,0.57,0.86],
+    skin:[0.96,0.81,0.67], hair:[0.09,0.09,0.13], hairHi:[0.25,0.26,0.35], band:[0.28,0.57,0.86],
     steel:[0.83,0.89,0.95], steelHi:[0.98,1.0,1.0], grip:[0.15,0.24,0.40], tassel:[0.55,0.80,0.96],
     eye:[0.08,0.07,0.10], brow:[0.09,0.08,0.10], mouth:[0.66,0.40,0.36],
     flags:{ ribbons:true, pony:true, longHair:true } },
   mage:{ robe:[0.35,0.20,0.56], robeHi:[0.52,0.32,0.75], robeDk:[0.19,0.10,0.33], collar:[0.90,0.76,0.42],
     sash:[0.14,0.09,0.26], gold:[0.90,0.73,0.36], pants:[0.25,0.17,0.40], boot:[0.14,0.11,0.19], bootTrim:[0.78,0.64,0.34],
     cape:[0.33,0.18,0.52], capeIn:[0.70,0.53,0.24], capeTrim:[0.92,0.77,0.39],
-    skin:[0.97,0.83,0.72], hair:[0.10,0.08,0.15], hairHi:[0.25,0.21,0.36], band:[0.90,0.73,0.36],
+    skin:[0.95,0.80,0.67], hair:[0.10,0.08,0.15], hairHi:[0.25,0.21,0.36], band:[0.90,0.73,0.36],
     steel:[0.80,0.83,0.92], steelHi:[0.96,0.97,1.0], grip:[0.20,0.12,0.30], tassel:[0.90,0.73,0.36],
     eye:[0.10,0.07,0.13], brow:[0.09,0.08,0.10], mouth:[0.58,0.30,0.26],
     flags:{ hood:true } },
   body:{ robe:[0.66,0.20,0.13], robeHi:[0.84,0.32,0.18], robeDk:[0.40,0.11,0.07], collar:[0.92,0.78,0.54],
     sash:[0.20,0.14,0.10], gold:[0.90,0.71,0.31], pants:[0.68,0.25,0.15], boot:[0.16,0.12,0.09], bootTrim:[0.78,0.61,0.28],
     cape:[0.88,0.56,0.16], capeIn:[0.50,0.27,0.10], capeTrim:[0.96,0.82,0.38],
-    skin:[0.91,0.73,0.55], hair:[0.07,0.07,0.09], hairHi:[0.20,0.20,0.25], band:[0.90,0.37,0.14],
+    skin:[0.90,0.71,0.53], hair:[0.07,0.07,0.09], hairHi:[0.20,0.20,0.25], band:[0.90,0.37,0.14],
     steel:[0.81,0.85,0.89], steelHi:[0.96,0.98,1.0], grip:[0.28,0.12,0.08], tassel:[0.94,0.46,0.18],
     eye:[0.08,0.07,0.10], brow:[0.09,0.08,0.10], mouth:[0.66,0.40,0.36],
     flags:{ spiky:true, bareArms:true, capeShort:true } }
 };
 
 /* ================= 模型部件（全部以关节为原点） ================= */
+/* 模块级头部常量：buildModel 与 collect 共用（避免两处硬编码不一致） */
+var HY=0.180, HR=0.232;
+
+/* ================= 模型部件（全部以关节为原点） ================= */
 function buildModel(P){
   var F=P.flags||{}, M={};
-  var HY=0.205, HR=0.232;      /* 头心高度 / 半径（head 局部） */
+  var skinD=[P.skin[0]*0.80,P.skin[1]*0.73,P.skin[2]*0.69];
+  var mouthD=[P.mouth[0]*0.50,P.mouth[1]*0.45,P.mouth[2]*0.46];
 
   /* ---------- 头 ---------- */
   var mb=new MB();
-  addSphere(mb,[0,HY,0.01],HR,12,18,P.skin,{sy:1.03,sz:0.97});
+  /* 头型：上宽下收的卵形——下半球收成下颌与下巴（前探一点），去掉圆球玩偶脸 */
+  addSphere(mb,[0,HY,0.010],HR,14,20,P.skin,{sx:0.92,sy:1.05,sz:0.97,map:function(x,y,z){
+    var t=Math.min(1,Math.max(0,-y/(HR*1.05)));
+    var k=t*t*(3-2*t);
+    x*=1-0.13*k;
+    z*=1-0.06*k;
+    if(z>0) z+=0.010*k;
+    y-=0.002*k;
+    return [x,y,z];
+  }});
+  /* 颈：头抬离肩线后露出的脖子 */
+  addCyl(mb,-0.095,0.060,0.050,0.057,10,P.skin,{cz:-0.008});
   if(F.hood){
     addSphere(mb,[0,HY+0.012,-0.012],0.262,12,18,P.robe,{sy:1.08,sz:1.02,
-      filter:function(x,y,z){ return !(z>0.015 && y<0.135 && Math.abs(x)<0.165) && y>-0.205; }});
+      filter:function(x,y,z){ return !(z>0.015 && y<0.135 && Math.abs(x)<0.165) && y>-0.250; }});
     addSphere(mb,[0,HY+0.018,-0.02],0.268,10,16,P.robeDk,{sy:1.06,sz:1.0,
       filter:function(x,y,z){ return y>0.17 && z<0.02; }});
     addFrustum(mb,[0,HY+0.178,0.192],[0,HY+0.112,0.228],0.078,0.02,0.05,0.02,P.gold);
   } else {
     addSphere(mb,[0,HY,0],0.246,12,18,P.hair,{sy:1.02,sz:0.99,
       filter:function(x,y,z){ return (y>0.108) || (z<-0.02 && y>-0.17) || (Math.abs(x)>0.155 && y>-0.115 && z<0.05); }});
-    /* 刘海：五绺，略偏分 */
+    /* 刘海：五绺，略偏分（底端略抬让出眉位） */
     var bangs=[
-      [-0.154,0.160,0.122, -0.166,0.104,0.186, 0.094,0.050],
-      [-0.086,0.178,0.146, -0.080,0.088,0.204, 0.098,0.046],
-      [-0.004,0.180,0.154,  0.030,0.096,0.212, 0.094,0.044],
-      [ 0.082,0.176,0.148,  0.112,0.086,0.202, 0.096,0.046],
-      [ 0.152,0.156,0.124,  0.172,0.106,0.184, 0.092,0.050]
+      [-0.154,0.160,0.122, -0.166,0.110,0.186, 0.094,0.050],
+      [-0.086,0.178,0.146, -0.080,0.100,0.204, 0.098,0.042],
+      [-0.004,0.180,0.154,  0.034,0.110,0.212, 0.092,0.038],
+      [ 0.082,0.176,0.148,  0.114,0.098,0.202, 0.096,0.042],
+      [ 0.152,0.156,0.124,  0.172,0.112,0.184, 0.092,0.050]
     ];
     for(var bi=0;bi<bangs.length;bi++){ var b=bangs[bi];
       addFrustum(mb,[b[0],HY+b[1],b[2]],[b[3],HY+b[4],b[5]],b[6],0.052,b[7],0.028,P.hair);
     }
-    /* 鬓发 */
+    /* 鬓发（收短到颧骨上、贴脸侧，露出耳朵） */
     for(var si=-1;si<=1;si+=2){
-      addFrustum(mb,[si*0.188,HY+0.045,0.070],[si*0.180,HY-0.168,0.090],0.068,0.058,0.024,0.022,P.hair);
+      addFrustum(mb,[si*0.190,HY+0.050,0.024],[si*0.188,HY-0.030,0.032],0.052,0.044,0.020,0.020,P.hair);
     }
   }
-  for(var ei=-1;ei<=1;ei+=2) addSphere(mb,[ei*0.228,HY-0.005,0.005],0.038,6,8,P.skin,{sy:1.15,sz:0.72});
-  addFrustum(mb,[-0.021,HY-0.088,0.2115],[0,HY-0.094,0.2165],0.007,0.008,0.009,0.008,P.mouth);
-  addFrustum(mb,[0,HY-0.094,0.2165],[0.021,HY-0.088,0.2115],0.009,0.008,0.007,0.008,P.mouth);
+  /* 耳 */
+  for(var ei=-1;ei<=1;ei+=2) addSphere(mb,[ei*0.205,HY-0.028,0.002],0.036,6,8,P.skin,{sy:1.18,sz:0.66});
+  /* 鼻：窄鼻梁 + 鼻头 + 鼻底阴影 */
+  addFrustum(mb,[0,HY+0.032,0.2290],[0,HY-0.046,0.2310],0.022,0.016,0.034,0.030,P.skin);
+  addSphere(mb,[0,HY-0.049,0.2315],0.0235,6,8,P.skin,{sy:0.78,sz:0.74});
+  addFrustum(mb,[-0.022,HY-0.066,0.2272],[0.022,HY-0.064,0.2272],0.009,0.006,0.009,0.006,skinD);
+  /* 嘴：细线浅笑（右嘴角略高，带一点不羁）+ 下唇影 */
+  addFrustum(mb,[-0.040,HY-0.098,0.2035],[-0.018,HY-0.111,0.2085],0.005,0.006,0.009,0.008,mouthD);
+  addFrustum(mb,[-0.018,HY-0.111,0.2085],[ 0.007,HY-0.116,0.2105],0.009,0.008,0.010,0.008,mouthD);
+  addFrustum(mb,[ 0.007,HY-0.116,0.2105],[ 0.029,HY-0.110,0.2085],0.010,0.008,0.008,0.007,mouthD);
+  addFrustum(mb,[ 0.029,HY-0.110,0.2085],[ 0.044,HY-0.097,0.2035],0.008,0.007,0.004,0.005,mouthD);
   if(!F.hood){
     if(F.spiky){
       var sp=[[0,0.26,-0.02, 0,0.365,-0.05],[-0.08,0.24,0.0, -0.155,0.36,0.0],[0.08,0.24,0.0, 0.16,0.355,0.02],
@@ -9269,54 +9295,86 @@ function buildModel(P){
   }
   M.head=mb.buf();
 
-  /* 眼（原点在眼心，眨眼靠 Y 缩放） */
+  /* 眼（原点在眼心，眨眼靠 Y 缩放）：眼白 + 瞳 + 瞳孔 + 高光 + 上眼睑线 */
   mb=new MB();
-  addSphere(mb,[0,0,0],0.040,7,10,P.eye,{sy:1.10,sz:0.42});
-  addSphere(mb,[0.013,0.016,0.015],0.013,5,7,[1,1,1]);
-  addSphere(mb,[-0.010,-0.011,0.014],0.007,4,6,[0.55,0.62,0.78]);
+  addSphere(mb,[0,0,-0.004],0.047,8,12,[0.97,0.95,0.90],{sy:0.86,sz:0.30});
+  addSphere(mb,[0,-0.001,0.008],0.029,7,10,P.eye,{sy:0.94,sz:0.40});
+  addSphere(mb,[0,-0.002,0.015],0.015,6,8,[0.03,0.03,0.05],{sy:0.94,sz:0.42});
+  addSphere(mb,[0.012,0.011,0.016],0.010,5,7,[1,1,1]);
+  addSphere(mb,[-0.011,-0.009,0.013],0.0055,4,6,[0.60,0.66,0.80]);
+  addFrustum(mb,[-0.049,0.006,0.002],[-0.030,0.029,0.007],0.008,0.008,0.012,0.010,P.brow);
+  addFrustum(mb,[-0.030,0.029,0.007],[ 0.016,0.034,0.007],0.012,0.010,0.011,0.009,P.brow);
+  addFrustum(mb,[ 0.016,0.034,0.007],[ 0.049,0.012,0.003],0.011,0.009,0.007,0.008,P.brow);
   M.eye=mb.buf();
-  /* 眉（原点在眉心，神态靠 Z 旋转） */
+  /* 眉（原点在内眉端；左右各一，外端收尖、略拱） */
   mb=new MB();
-  addBox(mb,[0,0,0],0.084,0.012,0.014,P.brow);
-  M.brow=mb.buf();
+  addFrustum(mb,[0,0,0],[0.040,0.015,0],0.015,0.012,0.013,0.011,P.brow);
+  addFrustum(mb,[0.040,0.015,0],[0.080,0.009,0],0.013,0.011,0.004,0.006,P.brow);
+  M.browR=mb.buf();
+  mb=new MB();
+  addFrustum(mb,[0,0,0],[-0.040,0.015,0],0.015,0.012,0.013,0.011,P.brow);
+  addFrustum(mb,[-0.040,0.015,0],[-0.080,0.009,0],0.013,0.011,0.004,0.006,P.brow);
+  M.browL=mb.buf();
 
   /* ---------- 躯干（原点在腰） ---------- */
   mb=new MB();
-  addCyl(mb,0.0,0.355,0.150,0.180,16,P.robe,{sz:0.62});
-  addSphere(mb,[0,0.27,0.012],0.192,10,16,P.robe,{sy:0.78,sz:0.62});
-  addSphere(mb,[0,0.10,0.0],0.156,8,14,P.robe,{sy:0.72,sz:0.68});
-  /* 交领 V 形内衬 */
-  /* 交领（右衽 y 形）：长襟自右颈斜到左腰侧压住短襟；短襟到交叉点即止，不再对称成 X */
-  addFrustum(mb,[-0.080,0.352,0.100],[-0.012,0.226,0.131],0.048,0.018,0.045,0.018,P.collar);
-  addFrustum(mb,[-0.012,0.226,0.131],[ 0.070,0.112,0.108],0.045,0.018,0.036,0.018,P.collar);
-  addFrustum(mb,[ 0.084,0.350,0.102],[ 0.020,0.252,0.129],0.046,0.017,0.038,0.016,P.collar);
-  /* 内领环 / 外袍领缘 */
-  addCyl(mb,0.345,0.398,0.090,0.072,12,P.collar,{sz:0.82});
-  addCyl(mb,0.322,0.352,0.118,0.105,14,P.robeDk,{sz:0.74});
-  /* 腰带 / 腰扣 */
-  addCyl(mb,0.004,0.088,0.158,0.153,16,P.sash,{sz:0.70});
-  addBox(mb,[0.0,0.046,0.108],0.056,0.046,0.024,P.gold);
+  /* 倒梯形：腰收窄 → 胸廓外扩 → 肩线加宽 */
+  addCyl(mb,-0.004,0.205,0.128,0.172,16,P.robe,{sz:0.66});
+  addCyl(mb, 0.185,0.342,0.174,0.204,16,P.robe,{sz:0.62});
+  addSphere(mb,[0,0.262,0.024],0.184,10,16,P.robe,{sy:0.72,sz:0.56});
+  addSphere(mb,[0,0.080,0.0],0.140,8,14,P.robe,{sy:0.70,sz:0.70});
+  /* 肩披（斜方肌/护肩）：从颈侧斜压到肩头，去掉圆肩筒子 */
+  addFrustum(mb,[-0.058,0.352,0.0],[-0.214,0.298,0.0],0.090,0.150,0.086,0.136,P.robeDk);
+  addFrustum(mb,[ 0.058,0.352,0.0],[ 0.214,0.298,0.0],0.090,0.150,0.086,0.136,P.robeDk);
+  /* 肩披金边 */
+  addFrustum(mb,[-0.196,0.258,0.0],[-0.232,0.267,0.0],0.024,0.136,0.022,0.128,P.gold);
+  addFrustum(mb,[ 0.196,0.258,0.0],[ 0.232,0.267,0.0],0.024,0.136,0.022,0.128,P.gold);
+  /* 交领（右衽 Y 形）：奶白领带沿胸廓曲面分三段贴过来——长襟自左肩斜压到右腰，短襟止于交叉点 */
+  var lapA=[[ 0.068,0.350,0.086, 0.044],[ 0.034,0.290,0.127, 0.042],[-0.008,0.228,0.136, 0.040],
+            [-0.054,0.160,0.106, 0.034]];
+  for(var li=0;li<lapA.length-1;li++){
+    var a1=lapA[li], a2=lapA[li+1];
+    addFrustum(mb,[a1[0],a1[1],a1[2]],[a2[0],a2[1],a2[2]],a1[3],0.017,a2[3],0.017,P.collar);
+  }
+  /* 短襟：比长襟薄一点、整体压在下面（z 小 0.008），收在交叉点后面，形成 y 而不是 X */
+  var lapB=[[-0.068,0.350,0.086, 0.042],[-0.036,0.292,0.124, 0.038],[-0.004,0.246,0.123, 0.028]];
+  for(li=0;li<lapB.length-1;li++){
+    var b1=lapB[li], b2=lapB[li+1];
+    addFrustum(mb,[b1[0],b1[1],b1[2]],[b2[0],b2[1],b2[2]],b1[3],0.013,b2[3],0.013,P.collar);
+  }
+  /* 领圈 */
+  addCyl(mb,0.330,0.378,0.084,0.066,12,P.collar,{sz:0.84});
+  addCyl(mb,0.300,0.334,0.126,0.108,14,P.robeDk,{sz:0.74});
+  /* 腰带：深色布带 + 上沿金线 + 金腰扣（嵌玉）+ 左胯玉佩 */
+  addCyl(mb,0.002,0.086,0.158,0.150,16,P.sash,{sz:0.72});
+  addCyl(mb,0.070,0.090,0.153,0.149,16,P.gold,{sz:0.72});
+  addBox(mb,[0.0,0.042,0.112],0.064,0.056,0.024,P.gold);
+  addBox(mb,[0.0,0.042,0.125],0.028,0.028,0.012,P.band);
+  addCyl(mb,-0.010,0.014,0.007,0.007,6,P.gold,{cx:0.112,cz:0.094});
+  addSphere(mb,[0.112,-0.046,0.098],0.026,7,10,P.band,{sy:0.84,sz:0.42});
+  addFrustum(mb,[0.112,-0.070,0.098],[0.112,-0.140,0.092],0.018,0.014,0.012,0.010,P.tassel);
   /* 披风扣（肩前） */
-  for(var ci=-1;ci<=1;ci+=2) addSphere(mb,[ci*0.145,0.356,0.072],0.024,6,8,P.gold);
+  for(var ci=-1;ci<=1;ci+=2) addSphere(mb,[ci*0.094,0.360,0.078],0.020,6,8,P.gold);
   /* 披风肩领（背面看得到的一条上沿）与腰后结 */
-  addBox(mb,[0,0.340,-0.090],0.392,0.048,0.054,P.cape);
-  addBox(mb,[0,0.046,-0.104],0.092,0.052,0.028,P.sash);
-  addBox(mb,[0,0.046,-0.120],0.034,0.034,0.016,P.gold);
+  addBox(mb,[0,0.350,-0.096],0.436,0.052,0.060,P.cape);
+  addBox(mb,[0,0.046,-0.108],0.096,0.054,0.028,P.sash);
+  addBox(mb,[0,0.046,-0.124],0.034,0.034,0.016,P.gold);
   M.torso=mb.buf();
 
   /* ---------- 骨盆（原点在髋节点，y=0.700 处） ---------- */
   mb=new MB();
-  addCyl(mb,-0.100,0.062,0.148,0.152,14,P.pants,{sz:0.74});
+  addCyl(mb,-0.100,0.062,0.150,0.150,14,P.pants,{sz:0.74});
   addSphere(mb,[0,-0.02,0],0.150,8,14,P.pants,{sy:0.64,sz:0.74});
-  addCyl(mb,-0.040,0.070,0.166,0.152,16,P.robe,{sz:0.72});
-  addCyl(mb,-0.056,-0.022,0.172,0.168,16,P.robeDk,{sz:0.73});
+  addCyl(mb,-0.040,0.070,0.164,0.150,16,P.robe,{sz:0.72});
+  addCyl(mb,-0.058,-0.022,0.170,0.165,16,P.robeDk,{sz:0.73});
   M.pelvis=mb.buf();
 
-  /* ---------- 袍摆（单片，原点在片顶；-Y 向下） ---------- */
+  /* ---------- 袍摆（单片，原点在片顶；-Y 向下）：暗色下摆 + 金线 + 白边 ---------- */
   mb=new MB();
   addFrustum(mb,[0,0,0],[0,-0.300,0],0.150,0.026,0.204,0.033,P.robe);
-  addFrustum(mb,[0,-0.262,0],[0,-0.325,0],0.196,0.035,0.212,0.037,P.robeDk);
-  addFrustum(mb,[0,-0.325,0],[0,-0.348,0],0.212,0.037,0.208,0.035,P.collar);
+  addFrustum(mb,[0,-0.262,0],[0,-0.324,0],0.196,0.035,0.212,0.037,P.robeDk);
+  addFrustum(mb,[0,-0.320,0],[0,-0.332,0],0.210,0.037,0.212,0.037,P.gold);
+  addFrustum(mb,[0,-0.332,0],[0,-0.350,0],0.211,0.037,0.209,0.036,P.collar);
   M.panel=mb.buf();
 
   /* ---------- 披风段（长度 0.155，宽 1 由矩阵缩放） ---------- */
@@ -9338,12 +9396,19 @@ function buildModel(P){
   addFrustum(mb,[0,0,0],[0,-0.13,0],0.056,0.016,0.048,0.014,P.sash,{cap:true});
   M.sashSeg=mb.buf();
 
-  /* ---------- 上臂 / 前臂+手 ---------- */
+  /* ---------- 上臂 / 前臂+护腕 / 手 ---------- */
   var sleeve=(F.bareArms?P.skin:P.robe);
   mb=new MB();
-  addSphere(mb,[0,0.012,0],0.085,8,12,sleeve,{sy:0.92,sz:0.92});
-  addCyl(mb,-0.235,0.02,0.062,0.070,10,sleeve,{capBot:true});
-  if(F.bareArms) addCyl(mb,-0.075,-0.035,0.068,0.068,10,P.gold,{});
+  addSphere(mb,[0,0.010,0],0.086,8,12,sleeve,{sy:0.90,sz:0.92});
+  addCyl(mb,-0.235,0.02,0.056,0.068,10,sleeve,{capBot:true});
+  if(F.bareArms){
+    addCyl(mb,-0.075,-0.035,0.068,0.068,10,P.gold,{});
+  } else {
+    /* 肩甲片（深色，覆在肩球上方）+ 金箍 */
+    addSphere(mb,[0,0.016,-0.002],0.094,8,12,P.robeDk,{sy:0.60,sz:0.95,
+      filter:function(x,y,z){ return y>0.004; }});
+    addCyl(mb,-0.002,0.012,0.096,0.094,12,P.gold,{sz:0.93});
+  }
   M.upper=mb.buf();
   mb=new MB();
   if(F.bareArms){
@@ -9352,13 +9417,15 @@ function buildModel(P){
     addCyl(mb,-0.172,-0.160,0.067,0.067,10,P.gold,{});
     addCyl(mb,-0.232,-0.222,0.066,0.066,10,P.gold,{});
   } else {
-    addCyl(mb,-0.235,0.012,0.060,0.078,10,P.robe,{});
-    addCyl(mb,-0.238,-0.190,0.098,0.086,10,P.robe,{capBot:true});   /* 宽袖口 */
-    addCyl(mb,-0.242,-0.228,0.101,0.099,10,P.robeDk,{});
+    addCyl(mb,-0.150,0.012,0.062,0.078,10,P.robe,{capBot:true});   /* 上段袍袖 */
+    addCyl(mb,-0.166,-0.144,0.090,0.082,10,P.robeDk,{});           /* 袖口翻边 */
+    addCyl(mb,-0.238,-0.164,0.050,0.060,10,P.sash,{});             /* 护腕（深色缠腕） */
+    addCyl(mb,-0.176,-0.164,0.064,0.062,10,P.gold,{});             /* 护腕金箍 */
+    addCyl(mb,-0.234,-0.224,0.054,0.052,10,P.gold,{});             /* 腕口金箍 */
   }
   M.fore=mb.buf();
   mb=new MB();
-  addSphere(mb,[0,0,0],0.046,7,10,P.skin);
+  addSphere(mb,[0,0,0],0.043,7,10,P.skin);
   M.hand=mb.buf();
 
   /* ---------- 腿：大腿 / 小腿+靴筒 / 脚 ---------- */
@@ -9422,11 +9489,11 @@ var FS=[
 'void main(){',
 '  if(uOutline>0.0){ gl_FragColor=vec4(0.035,0.032,0.040,uAlpha); return; }',
 '  vec3 n=normalize(vN);',
-'  vec3 L=normalize(vec3(-0.45,0.80,0.62));',
+'  vec3 L=normalize(vec3(-0.28,0.58,0.90));',
 '  float d=max(dot(n,L),0.0);',
 '  vec3 L2=normalize(vec3(0.38,0.06,0.92));',
 '  float d2=max(dot(n,L2),0.0);',
-'  float toon=0.50 + 0.50*smoothstep(-0.12,0.70,d) + 0.08*d + 0.20*d2;',
+'  float toon=0.46 + 0.56*smoothstep(0.02,0.86,d) + 0.05*d2;',
 '  float rim=pow(1.0-max(abs(n.z),0.0),2.2)*0.30;',
 '  vec3 H=normalize(L+vec3(0.0,0.0,1.0));',
 '  float sp=pow(max(dot(n,H),0.0),24.0)*0.15;',
@@ -9556,6 +9623,8 @@ function poseIdle(q,t,amp){
   q.headRoll += sw*0.02*amp;
   q.aR.sp += br*0.026*amp;  q.aR.el += br*0.038*amp;  q.aR.ab += sw*0.02*amp;
   q.aL.sp += br*0.032*amp;  q.aL.el += br*0.045*amp;
+  /* 眉微动：说话/呼吸之外的细微表情，避免一张木脸 */
+  q.brow += (0.012*Math.sin(t*0.47+0.6) + 0.010*sw2)*amp;
   /* 眨眼：约 3.9 秒一次，双眨偶尔 */
   var bt=(t+1.15)%3.95;
   if(bt>3.78) q.blink=Math.max(q.blink, Math.sin((bt-3.78)/0.17*Math.PI));
@@ -9777,12 +9846,13 @@ function poseTaunt(q,k,t){
   q.headYaw += 0.16*a;
   q.headPitch += 0.06*a;
   q.brow += 0.22*a;
-  q.aR.sp  += 0.52*a;
-  q.aR.ab  += 0.18*a;
-  q.aR.el  += -0.78*a;
-  q.aR.tw  += 0.25*a;
-  q.sw.p   += 0.55*a;
-  q.sw.y   += 0.35*a;
+  q.aR.sp  += 0.16*a;
+  q.aR.ab  += 0.03*a;
+  q.aR.el  += -0.31*a;
+  q.aR.tw  += 0.05*a;
+  q.sw.p   += 0.43*a;
+  q.sw.y   += 0.07*a;
+  q.sw.r   += -0.25*a;
   q.aL.sp  += 0.68*a;
   q.aL.ab  += 0.16*a;
   q.aL.el  += -0.10*a;
@@ -9875,27 +9945,27 @@ function collect(q){
     parts.push([P.panel,m]);
   }
   /* 披风 5 节 */
-  var prev=mul(torso,T(0,0.33,-0.112));
+  var prev=mul(torso,T(0,0.342,-0.126));
   var cn=5, lastSeg=null, lastW=0;
   var capeShort=F.capeShort?4:5, capeL=0.155*(F.capeShort?0.72:1);
   for(i=0;i<capeShort;i++){
     var segM=mul(prev,RX(ch.cape.a[i]));
-    var w=0.42+0.17*(i/(capeShort-1));
+    var w=0.50+0.18*(i/(capeShort-1));
     parts.push([P.capeSeg, mul(segM, SC(w,capeL/0.155,1))]);
     if(i===capeShort-1){ lastSeg=segM; lastW=w; }
     prev=mul(segM,T(0,-capeL,0));
   }
   if(lastSeg) parts.push([P.capeTrim, mul(lastSeg, SC(lastW*1.02,capeL/0.155,1))]);
   /* 头与五官 */
-  var head=mul(torso,mul(T(0,0.415,0.012),mul(RY(q.headYaw),mul(RX(q.headPitch),RZ(q.headRoll)))));
+  var head=mul(torso,mul(T(0,0.475,0.012),mul(RY(q.headYaw),mul(RX(q.headPitch),RZ(q.headRoll)))));
   parts.push([P.head, head]);
   for(var s=-1;s<=1;s+=2){
-    var ex=s*0.090+q.eyeX*0.016, ey=0.209+q.eyeY*0.012, ez=0.204;
+    var ex=s*0.090+q.eyeX*0.016, ey=HY+0.006+q.eyeY*0.012, ez=0.2055;
     var sy=1-q.blink*0.92;
-    var em=mul(head,mul(T(ex,ey,ez),mul(RY(s*0.24+q.eyeYaw),SC(1,Math.max(0.06,sy),1))));
+    var em=mul(head,mul(T(ex,ey,ez),mul(RY(s*0.34+q.eyeYaw),SC(1,Math.max(0.06,sy),1))));
     parts.push([P.eye, em]);
-    var bm=mul(head,mul(T(s*0.094,0.205+0.083-q.brow*0.010,0.2035),mul(RY(s*0.24),RZ(s*(q.brow+0.06)))));
-    parts.push([P.brow, bm]);
+    var bm=mul(head,mul(T(s*0.030,HY+0.068-q.brow*0.008,0.2245),mul(RY(s*0.30),RZ(s*(q.brow+0.060)))));
+    parts.push([s>0?P.browR:P.browL, bm]);
   }
   /* 发带 / 马尾 */
   if(F.ribbons){
@@ -9931,7 +10001,7 @@ function collect(q){
   }
   /* 双臂 */
   function arm(side2,a){
-    var sh=mul(torso,T(side2*0.205,0.335,0.0));
+    var sh=mul(torso,T(side2*0.212,0.326,0.0));
     var up=mul(sh,mul(RZ(side2*a.ab),mul(RX(-a.sp),RY(a.tw))));
     var fore=mul(up,mul(T(0,-0.235,0),mul(RX(-a.el),RY(a.pro))));
     var hand=mul(fore,mul(T(0,-0.235,0),mul(RX(-a.wr),RZ(a.wrAb))));
